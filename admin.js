@@ -1,5 +1,6 @@
 (() => {
 'use strict';
+const SHOP=(new URLSearchParams(location.search).get('s')||'demo').toLowerCase().replace(/[^a-z0-9-]/g,'');const withShop=u=>u+(u.includes('?')?'&':'?')+'s='+encodeURIComponent(SHOP);document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('a[href$=".html"]').forEach(a=>a.href=withShop(a.getAttribute('href'))));
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = n => new Intl.NumberFormat('th-TH', {style:'currency', currency:'THB'}).format(Number(n) || 0);
@@ -7,21 +8,21 @@ let items = [], cats = [], tables = [], settings = {}, editing = null;
 
 async function api(action, data) {
   const opt = data === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'}, body:JSON.stringify(data)};
-  const r = await fetch('api.php?action=' + encodeURIComponent(action), {credentials:'same-origin', cache:'no-store', ...opt});
+  const r = await fetch(withShop('api.php') + '&action=' + encodeURIComponent(action), {credentials:'same-origin', cache:'no-store', ...opt});
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401) { location.href = 'login.html'; throw Error('กรุณาเข้าสู่ระบบ'); }
+  if (r.status === 401) { location.href = withShop('login.html'); throw Error('กรุณาเข้าสู่ระบบ'); }
   if (!r.ok || j.success === false) throw Error(j.error || j.message || 'เกิดข้อผิดพลาด');
   return j.data ?? j;
 }
 const say = (s, ok) => { const a = $('#alert'); a.textContent = s || ''; a.className = ok ? 'ok' : ''; if (ok) setTimeout(() => { if (a.textContent === s) a.textContent = ''; }, 3000); };
-const tableUrl = t => { const u = new URL('./', location.href); u.searchParams.set('t', t.token); return u.href; };
+const tableUrl = t => { const u = new URL('./', location.href); u.searchParams.set('s', SHOP); u.searchParams.set('t', t.token); return u.href; };
 
 async function load() {
   try {
     const [m, t] = await Promise.all([api('menu'), api('tables')]);
     items = m.items || []; cats = m.categories || []; tables = t.tables || [];
     settings = Object.fromEntries((m.settings || []).map(s => [s.key, s.value]));
-    draw();
+    draw(); drawDelivery();
   } catch (e) { say(e.message); }
 }
 
@@ -34,7 +35,7 @@ function draw() {
   $('#menus').innerHTML = cats.map(c => {
     const list = items.filter(i => +i.category_id === +c.id);
     return `<h3 class="cat-h">${esc(c.name)}</h3>` + (list.map(m => `<article class="row">
-      <div class="item-icon">${m.image ? `<img src="api.php?action=image&id=${m.id}&v=${esc(m.image)}" alt="">` : esc(m.emoji || '🍽️')}</div>
+      <div class="item-icon">${m.image ? `<img src="api.php?s=${SHOP}&action=image&id=${m.id}&v=${esc(m.image)}" alt="">` : esc(m.emoji || '🍽️')}</div>
       <div class="grow"><strong>${esc(m.name)}</strong>${+m.recommended ? ' <span class="tag">แนะนำ</span>' : ''}
         <small>${esc(m.description || 'ไม่มีรายละเอียด')}</small>
         <span class="price">${money(m.price)} · ${+m.sold_out ? '<b class="danger-text">หมด</b>' : 'พร้อมขาย'}</span></div>
@@ -52,6 +53,28 @@ function draw() {
       <button class="danger" data-k="table" data-do="delete" data-id="${t.id}">ลบ</button></div></article>`).join('') || '<div class="empty">ยังไม่มีโต๊ะ</div>';
 }
 
+
+let shopMap=null, shopPin=null, shopLL=null;
+function dlvExample(){const b=+$('#dlv-base').value||0,k=+$('#dlv-km').value||0,f=+$('#dlv-free').value||0;const fee=x=>x<=f?0:b+Math.ceil(Math.max(0,x-1))*k;$('#dlv-example').textContent=`ตัวอย่างค่าส่ง: 1 กม. = ${fee(1)} บาท · 2.5 กม. = ${fee(2.5)} บาท · 5 กม. = ${fee(5)} บาท`;}
+function drawDelivery(){
+  const s=settings; $('#dlv-on').checked=s.delivery_enabled==='1';
+  $('#dlv-max').value=s.delivery_max_km??5; $('#dlv-free').value=s.delivery_free_km??0; $('#dlv-base').value=s.delivery_base_fee??20; $('#dlv-km').value=s.delivery_per_km??10; $('#dlv-min').value=s.delivery_min_order??0;
+  const u=new URL('./',location.href);u.searchParams.set('s',SHOP);u.searchParams.set('delivery','1');$('#dlv-link').textContent=u.href;
+  dlvExample();
+  shopLL=(+s.shop_lat||+s.shop_lng)?{lat:+s.shop_lat,lng:+s.shop_lng}:null;
+  if(typeof L==='undefined')return;
+  if(!shopMap){shopMap=L.map('shop-map').setView(shopLL||[6.4255,101.8253],shopLL?16:13);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(shopMap);
+    shopMap.on('click',e=>setShop(e.latlng));}
+  if(shopLL)setShop(shopLL,true);
+}
+function setShop(ll,quiet){shopLL={lat:+(+ll.lat).toFixed(6),lng:+(+ll.lng).toFixed(6)};if(!shopPin){shopPin=L.marker(shopLL,{draggable:true}).addTo(shopMap);shopPin.on('dragend',()=>setShop(shopPin.getLatLng()));}else shopPin.setLatLng(shopLL);if(quiet)shopMap.setView(shopLL,16);$('#shop-pos').textContent=`ตำแหน่งร้าน: ${shopLL.lat}, ${shopLL.lng}`;}
+['#dlv-base','#dlv-km','#dlv-free'].forEach(s=>$(s).addEventListener('input',dlvExample));
+$('#shop-gps').onclick=()=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>setShop({lat:p.coords.latitude,lng:p.coords.longitude},true),()=>say('ไม่ได้รับอนุญาตให้ใช้ตำแหน่ง แตะบนแผนที่แทน'),{enableHighAccuracy:true}):say('อุปกรณ์ไม่รองรับ');
+// Show delivery save feedback beside the button; the page-level alert sits off-screen on phones.
+const dlvSay=(m,ok)=>{let el=$('#dlv-msg');if(!el){el=document.createElement('p');el.id='dlv-msg';el.setAttribute('role','status');el.style.cssText='margin:8px 0 0;font-weight:600';$('#dlv-save').insertAdjacentElement('afterend',el)}el.textContent=m;el.style.color=ok?'#067647':'#b42318';say(m,ok)};
+$('#dlv-save').onclick=async()=>{if($('#dlv-on').checked&&!shopLL)return dlvSay('กรุณาปักหมุดตำแหน่งร้านก่อนเปิดรับส่งถึงบ้าน');
+  try{await api('save_delivery',{enabled:$('#dlv-on').checked,shop_lat:shopLL?shopLL.lat:0,shop_lng:shopLL?shopLL.lng:0,delivery_max_km:+$('#dlv-max').value,delivery_free_km:+$('#dlv-free').value,delivery_base_fee:+$('#dlv-base').value,delivery_per_km:+$('#dlv-km').value,delivery_min_order:+$('#dlv-min').value});await load();dlvSay('บันทึกการตั้งค่าส่งถึงบ้านแล้ว ✓',true)}catch(e){dlvSay(e.message)}};
+$('#dlv-qr').onclick=()=>{$('#qr-shop').textContent=settings.name||'';$('#qr-title').textContent='สั่งอาหารส่งถึงบ้าน';$('#qr-url').textContent=$('#dlv-link').textContent;$('#qr-image').innerHTML=qrSvg($('#dlv-link').textContent,7);$('#qr-dialog').showModal();};
 function menuFields(m) {
   return `<label>ชื่อเมนู<input name="name" required maxlength="100" value="${esc(m?.name)}"></label>
   <div class="two"><label>หมวด<select name="category_id">${cats.map(c => `<option value="${c.id}" ${+c.id === +(m?.category_id ?? cats[0]?.id) ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
@@ -61,10 +84,33 @@ function menuFields(m) {
   <label>รูปภาพ JPG/PNG/WebP ≤ 2MB<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label></div>
   <label class="check"><input name="recommended" type="checkbox" ${+m?.recommended ? 'checked' : ''}> เมนูแนะนำ</label>
   <label class="check"><input name="sold_out" type="checkbox" ${+m?.sold_out ? 'checked' : ''}> ของหมด (ลูกค้าสั่งไม่ได้)</label>
-  <label>ตัวเลือกเสริม (JSON — ขั้นสูง)<textarea name="options" rows="4" spellcheck="false">${esc(m?.options || '[]')}</textarea>
-  <small>เช่น [{"id":"size","name":"ขนาด","required":false,"choices":[{"id":"l","name":"พิเศษ","price":10}]}]</small></label>`;
+  <div class="opt-editor"><div class="section-head"><strong>ตัวเลือกที่ลูกค้าเลือกได้ (เช่น ขนาด ความหวาน)</strong><button type="button" class="ghost" data-opt="add-group">+ เพิ่มกลุ่มตัวเลือก</button></div>
+  <small class="small">ราคาในตัวเลือก = <b>ราคาที่บวกเพิ่ม</b>จากราคาเมนู เช่น ราคาเมนู 40 + พิเศษ 10 = ลูกค้าจ่าย 50 บาท</small>
+  <div id="opt-groups"></div></div>`;
 }
 
+
+let optGroups=[];
+const slug=()=>Math.random().toString(36).slice(2,8);
+function parseOpts(s){try{const a=JSON.parse(s||'[]');return Array.isArray(a)?a:[]}catch(_){return[]}}
+function drawOpts(){const box=$('#opt-groups');if(!box)return;box.innerHTML=optGroups.map((g,gi)=>`<div class="opt-group">
+ <div class="two"><label>ชื่อกลุ่ม<input data-g="${gi}" data-f="name" maxlength="40" value="${esc(g.name)}" placeholder="เช่น ขนาด" required></label>
+ <div class="opt-flags"><label class="check"><input type="checkbox" data-g="${gi}" data-f="required" ${g.required?'checked':''}> ลูกค้าต้องเลือก</label>
+ <label class="check"><input type="checkbox" data-g="${gi}" data-f="multiple" ${g.multiple?'checked':''}> เลือกได้หลายข้อ</label>
+ <button type="button" class="link danger-text" data-opt="del-group" data-g="${gi}">ลบกลุ่ม</button></div></div>
+ ${(g.choices||[]).map((c,ci)=>`<div class="opt-row"><input data-g="${gi}" data-c="${ci}" data-f="name" maxlength="40" value="${esc(c.name)}" placeholder="เช่น ธรรมดา" required>
+ <label class="plus">+<input type="number" min="0" max="5000" step="1" data-g="${gi}" data-c="${ci}" data-f="price" value="${+c.price||0}"> บาท</label>
+ <button type="button" class="link danger-text" data-opt="del-choice" data-g="${gi}" data-c="${ci}" aria-label="ลบ">✕</button></div>`).join('')}
+ <button type="button" class="link" data-opt="add-choice" data-g="${gi}">+ เพิ่มตัวเลือก</button></div>`).join('')||'<p class="small">ยังไม่มีตัวเลือก — ลูกค้าสั่งได้ในราคาเมนูอย่างเดียว</p>'}
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.g===undefined||!$('#opt-groups')?.contains(t))return;const g=optGroups[+t.dataset.g];const tgt=t.dataset.c!==undefined?g.choices[+t.dataset.c]:g;tgt[t.dataset.f]=t.type==='checkbox'?t.checked:t.type==='number'?Math.max(0,parseInt(t.value||'0',10)||0):t.value});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-opt]');if(!b)return;const gi=+b.dataset.g;
+ if(b.dataset.opt==='add-group')optGroups.push({id:slug(),name:'',required:false,choices:[{id:slug(),name:'',price:0}]});
+ if(b.dataset.opt==='del-group')optGroups.splice(gi,1);
+ if(b.dataset.opt==='add-choice')optGroups[gi].choices.push({id:slug(),name:'',price:0});
+ if(b.dataset.opt==='del-choice'){optGroups[gi].choices.splice(+b.dataset.c,1)}
+ drawOpts()});
+function collectOpts(){const out=optGroups.map(g=>({id:g.id||slug(),name:String(g.name||'').trim(),required:!!g.required,multiple:!!g.multiple,choices:(g.choices||[]).map(c=>({id:c.id||slug(),name:String(c.name||'').trim(),price:Math.max(0,parseInt(c.price,10)||0)})).filter(c=>c.name)})).filter(g=>g.name);
+ for(const g of out)if(!g.choices.length)throw Error('กลุ่ม "'+g.name+'" ต้องมีตัวเลือกอย่างน้อย 1 ข้อ');return JSON.stringify(out)}
 function openEditor(kind, obj) {
   editing = {kind, id: obj?.id};
   const what = {menu:'เมนู', table:'โต๊ะ', cat:'หมวด'}[kind];
@@ -72,13 +118,14 @@ function openEditor(kind, obj) {
   $('#fields').innerHTML = kind === 'menu' ? menuFields(obj)
     : kind === 'table' ? `<label>ชื่อ/หมายเลขโต๊ะ<input name="number" required maxlength="30" value="${esc(obj?.number)}"></label>`
     : `<label>ชื่อหมวด<input name="name" required maxlength="60" value="${esc(obj?.name)}"></label>`;
+  if (kind === 'menu') { optGroups = parseOpts(obj?.options); drawOpts(); }
   $('#editor').showModal(); $('#fields input').focus();
 }
 
 async function uploadImage(id, file) {
   if (file.size > 2097152) throw Error('ไฟล์ต้องไม่เกิน 2MB');
   const fd = new FormData(); fd.append('id', id); fd.append('image', file);
-  const r = await fetch('api.php?action=upload', {method:'POST', credentials:'same-origin', headers:{'X-Requested-With':'XMLHttpRequest'}, body:fd});
+  const r = await fetch(withShop('api.php') + '&action=upload', {method:'POST', credentials:'same-origin', headers:{'X-Requested-With':'XMLHttpRequest'}, body:fd});
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.success === false) throw Error(j.error || 'อัปโหลดรูปไม่สำเร็จ');
 }
@@ -90,8 +137,7 @@ $('#edit-form').onsubmit = async e => {
   try {
     let data;
     if (k === 'menu') {
-      const opts = String(f.get('options') || '[]').trim() || '[]';
-      try { if (!Array.isArray(JSON.parse(opts))) throw 0; } catch (_) { throw Error('ตัวเลือกเสริมต้องเป็น JSON array'); }
+      const opts = collectOpts();
       data = {name:String(f.get('name')).trim(), price:parseInt(f.get('price'), 10), category_id:+f.get('category_id'),
         description:String(f.get('description')).trim(), emoji:String(f.get('emoji')).trim(),
         recommended:f.has('recommended') ? 1 : 0, sold_out:f.has('sold_out') ? 1 : 0, options:opts};
@@ -170,6 +216,6 @@ $('#print-all').onclick = printAll;
 $('#close').onclick = $('#cancel').onclick = () => $('#editor').close();
 $('#qr-close').onclick = () => $('#qr-dialog').close();
 $('#print').onclick = () => window.print();
-$('#logout').onclick = async () => { try { await api('logout', {}); } finally { location.href = 'login.html'; } };
-load();
+$('#logout').onclick = async () => { try { await api('logout', {}); } finally { location.href = withShop('login.html'); } };
+api('me').then(m=>{if(m.role!=='owner'){location.href=withShop('staff.html');return}load()}).catch(e=>say(e.message));
 })();

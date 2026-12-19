@@ -210,11 +210,14 @@ const DELIVERY = !token && new URLSearchParams(location.search).has('delivery');
     const map = L.map('dmap').setView(start, c.lat != null ? 17 : 15);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
     if (d.shop_lat) { L.circle([d.shop_lat, d.shop_lng], { radius: d.max_km * 1000, color: '#2e7d5b', weight: 1, fillOpacity: .05 }).addTo(map); L.marker([d.shop_lat, d.shop_lng], { title: 'ร้าน', opacity: .6 }).addTo(map).bindTooltip('ร้าน'); }
-    const pin = L.marker(start, { draggable: true }).addTo(map);
+    // Show the delivery pin only once a spot is chosen: a pin at a default spot looked selected but was ignored.
     state.pin = c.lat != null ? { lat: c.lat, lng: c.lng } : null;
-    const est = () => { if (!state.pin) { $('dq').textContent = 'ยังไม่ได้ปักหมุด'; return; } if (!d.shop_lat) { $('dq').textContent = ''; return; } const R = 6371, r = x => x * Math.PI / 180, dl = r(state.pin.lat - d.shop_lat), dg = r(state.pin.lng - d.shop_lng); const h = Math.sin(dl / 2) ** 2 + Math.cos(r(d.shop_lat)) * Math.cos(r(state.pin.lat)) * Math.sin(dg / 2) ** 2; const km = 2 * R * Math.asin(Math.min(1, Math.sqrt(h))); $('dq').innerHTML = km > d.max_km ? `⚠️ ห่างร้าน ${km.toFixed(2)} กม. — นอกพื้นที่จัดส่ง` : `ห่างร้านประมาณ ${km.toFixed(2)} กม. (ค่าส่งคำนวณเมื่อบันทึก)`; };
-    const setPin = ll => { state.pin = { lat: ll.lat, lng: ll.lng }; pin.setLatLng(ll); est(); };
-    pin.on('dragend', () => setPin(pin.getLatLng())); map.on('click', e => setPin(e.latlng));
+    let pin = null;
+    const placePin = ll => { if (!pin) { pin = L.marker(ll, { draggable: true }).addTo(map); pin.on('dragend', () => setPin(pin.getLatLng())); } else pin.setLatLng(ll); };
+    if (state.pin) placePin(start);
+    const est = () => { if (!state.pin) { $('dq').innerHTML = '<b>👆 แตะบนแผนที่ตรงจุดส่ง</b> หรือกด “ใช้ตำแหน่งปัจจุบันของฉัน”'; return; } if (!d.shop_lat) { $('dq').textContent = ''; return; } const R = 6371, r = x => x * Math.PI / 180, dl = r(state.pin.lat - d.shop_lat), dg = r(state.pin.lng - d.shop_lng); const h = Math.sin(dl / 2) ** 2 + Math.cos(r(d.shop_lat)) * Math.cos(r(state.pin.lat)) * Math.sin(dg / 2) ** 2; const km = 2 * R * Math.asin(Math.min(1, Math.sqrt(h))); $('dq').innerHTML = km > d.max_km ? `⚠️ ห่างร้าน ${km.toFixed(2)} กม. — นอกพื้นที่จัดส่ง` : `ห่างร้านประมาณ ${km.toFixed(2)} กม. (ค่าส่งคำนวณเมื่อบันทึก)`; };
+    const setPin = ll => { state.pin = { lat: ll.lat, lng: ll.lng }; placePin(ll); est(); };
+    map.on('click', e => setPin(e.latlng));
     state.map = { map, setPin }; est(); setTimeout(() => map.invalidateSize(), 200);
   }
   document.addEventListener('click', async e => {
@@ -230,7 +233,7 @@ const DELIVERY = !token && new URLSearchParams(location.search).has('delivery');
       return;
     }
     if (act === 'save-address') {
-      if (!state.pin) return toast('กรุณาปักหมุดตำแหน่งจัดส่ง');
+      if (!state.pin) { $('dq').scrollIntoView({ block: 'center', behavior: 'smooth' }); return toast('แตะบนแผนที่ตรงจุดส่งก่อนบันทึก'); }
       try {
         const j = await request('dprofile', { lat: state.pin.lat, lng: state.pin.lng, recipient: $('d-rec').value.trim(), phone: $('d-phone').value.trim(), address_text: $('d-addr').value.trim() });
         state.quote = j.quote; await load(); closeSheet();
