@@ -171,5 +171,5 @@ $('#close').onclick = $('#cancel').onclick = () => $('#editor').close();
 $('#qr-close').onclick = () => $('#qr-dialog').close();
 $('#print').onclick = () => window.print();
 $('#logout').onclick = async () => { try { await api('logout', {}); } finally { location.href = 'login.html'; } };
-load();
+api('me').then(m=>{if(m.role!=='owner'){location.href='staff.html';return}load()}).catch(e=>say(e.message));
 })();

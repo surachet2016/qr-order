@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8">
+<title>คู่มือการทำงาน ระบบสั่งอาหารผ่าน QR Code</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+@page{size:A4;margin:14mm 14mm 16mm}
+*{box-sizing:border-box}
+body{font-family:"Sarabun",sans-serif;color:#1d2433;font-size:12.5pt;line-height:1.55;margin:0}
+h1{font-size:24pt;margin:0;color:#b4531a}
+h2{font-size:16pt;margin:18px 0 8px;padding:6px 12px;background:#fff1e6;border-left:6px solid #e07a2f;border-radius:4px;break-after:avoid}
+h3{font-size:13pt;margin:10px 0 4px}
+.cover{border:2px solid #e07a2f;border-radius:14px;padding:18px 22px;margin-bottom:10px}
+.sub{color:#5b6476;margin:4px 0 0}
+.flow{display:flex;flex-direction:column;align-items:center;gap:0;margin:8px 0}
+.step{width:88%;border:1.5px solid #d7dce6;border-radius:10px;padding:8px 14px;background:#fff;break-inside:avoid}
+.step b.n{display:inline-block;width:26px;height:26px;border-radius:50%;background:#e07a2f;color:#fff;text-align:center;line-height:26px;margin-right:8px;font-size:11pt}
+.step.who-c{border-color:#e07a2f}.step.who-s{border-color:#2b6cb0}.step.who-sys{border-color:#9aa3b2;background:#f6f7fa}
+.arrow{font-size:16pt;color:#9aa3b2;line-height:1.1}
+.who{font-size:9.5pt;font-weight:700;padding:1px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.c{background:#ffe6d3;color:#9a4510}.s{background:#dbe9fb;color:#1f4f8a}.sys{background:#e9ecf2;color:#4a5263}.o{background:#e3f6ea;color:#1c6b3c}
+.status{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin:6px 0}
+.pill{padding:4px 12px;border-radius:20px;font-weight:700;font-size:11pt}
+.p1{background:#fff3c4}.p2{background:#ffe0c2}.p3{background:#d6f0ff}.p4{background:#d8f3df}.p5{background:#f6d6d6}
+ul{margin:4px 0 4px 20px;padding:0}li{margin:2px 0}
+.box{border:1px solid #d7dce6;border-radius:10px;padding:10px 14px;margin:8px 0;break-inside:avoid}
+.tip{background:#f1f8f3;border-color:#bfe3cb}.warn{background:#fff8e6;border-color:#f0d58a}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.small{font-size:10.5pt;color:#5b6476}
+.pb{break-before:page}
+footer{position:fixed;bottom:-10mm;left:0;right:0;text-align:center;font-size:9pt;color:#8a93a3}
+</style></head><body>
+<footer>ระบบสั่งอาหารผ่าน QR Code · คู่มือการทำงานสำหรับร้านค้า</footer>
+
+<div class="cover">
+  <h1>ระบบสั่งอาหารผ่าน QR Code</h1>
+  <p class="sub" style="font-size:14pt">คู่มือขั้นตอนการทำงานสำหรับร้านค้า — ลูกค้าสแกน สั่ง ดูบิลได้เองจากมือถือ</p>
+  <p class="small" style="margin-top:8px">
+    <span class="who c">ลูกค้า</span> ใช้มือถือของตนเอง ไม่ต้องติดตั้งแอป ไม่ต้องสมัครสมาชิก &nbsp;
+    <span class="who s">พนักงาน/ครัว</span> หน้าจอรับออเดอร์ &nbsp;
+    <span class="who o">เจ้าของร้าน</span> หน้าจัดการร้าน &nbsp;
+    <span class="who sys">ระบบ</span> ทำงานอัตโนมัติ</p>
+</div>
+
+<h2>ภาพรวม 4 ขั้นตอน</h2>
+<div class="grid2">
+  <div class="box"><h3>① เตรียมร้าน</h3>ตั้งเมนู ราคา รูป และพิมพ์ QR ติดทุกโต๊ะ <span class="who o">เจ้าของร้าน</span></div>
+  <div class="box"><h3>② ลูกค้าสั่งอาหาร</h3>สแกน QR → เลือกเมนู → ยืนยันสั่ง <span class="who c">ลูกค้า</span></div>
+  <div class="box"><h3>③ ครัวทำและเสิร์ฟ</h3>รับออเดอร์ → กำลังทำ → พร้อมเสิร์ฟ → เสิร์ฟแล้ว <span class="who s">พนักงาน</span></div>
+  <div class="box"><h3>④ ชำระเงิน ปิดโต๊ะ</h3>รับเงิน → กดปิดโต๊ะ → โต๊ะพร้อมรับลูกค้าใหม่ <span class="who s">พนักงาน</span></div>
+</div>
+
+<h2>① การเตรียมร้าน (ทำครั้งแรก)</h2>
+<div class="flow">
+  <div class="step who-o"><b class="n">1</b>เข้าหน้า <b>จัดการร้าน</b> และใส่รหัสผ่านพนักงาน <span class="who o">เจ้าของร้าน</span></div><div class="arrow">↓</div>
+  <div class="step"><b class="n">2</b>ตั้ง <b>ชื่อร้าน</b> และข้อความต้อนรับ</div><div class="arrow">↓</div>
+  <div class="step"><b class="n">3</b>สร้าง <b>หมวดเมนู</b> เช่น เมนูแนะนำ อาหารเช้า ของนึ่ง เครื่องดื่ม</div><div class="arrow">↓</div>
+  <div class="step"><b class="n">4</b>เพิ่ม <b>เมนู</b>: ชื่อ ราคา รูป (JPG/PNG/WebP ไม่เกิน 2 MB) ติดป้าย "แนะนำ" และตัวเลือก เช่น หวานน้อย / พิเศษ +10 บาท</div><div class="arrow">↓</div>
+  <div class="step"><b class="n">5</b>เพิ่ม <b>โต๊ะ</b> ให้ครบตามจำนวนในร้าน</div><div class="arrow">↓</div>
+  <div class="step"><b class="n">6</b>กด <b>พิมพ์ QR ทุกโต๊ะ (A4)</b> แล้วตัดแปะที่โต๊ะแต่ละตัว</div>
+</div>
+<div class="box tip">💡 QR ของแต่ละโต๊ะเป็นรหัสเฉพาะ ระบบจึงรู้ว่าออเดอร์มาจากโต๊ะไหน และลูกค้าเดาลิงก์ของโต๊ะอื่นไม่ได้</div>
+
+<h2 class="pb">② ลูกค้าสั่งอาหาร</h2>
+<div class="flow">
+  <div class="step who-c"><b class="n">1</b>ลูกค้า <b>สแกน QR</b> ที่โต๊ะด้วยกล้องมือถือ <span class="who c">ลูกค้า</span></div><div class="arrow">↓</div>
+  <div class="step who-c"><b class="n">2</b>หน้าเมนูเปิดขึ้น แสดง <b>ชื่อร้าน และหมายเลขโต๊ะ</b> อัตโนมัติ</div><div class="arrow">↓</div>
+  <div class="step who-c"><b class="n">3</b>เลือกเมนูตามหมวดหรือค้นหา → เลือก <b>ตัวเลือก จำนวน และหมายเหตุ</b> → ใส่ตะกร้า</div><div class="arrow">↓</div>
+  <div class="step who-c"><b class="n">4</b>กด <b>ดูตะกร้า</b> ตรวจรายการ แล้วกด <b>ยืนยันสั่งอาหาร</b></div><div class="arrow">↓</div>
+  <div class="step who-sys"><b class="n">5</b>ระบบคำนวณราคาจากเมนูในร้านใหม่ (ไม่ใช้ราคาจากมือถือ) และส่งออเดอร์ไปยังครัวทันที <span class="who sys">ระบบ</span></div>
+</div>
+<div class="grid2">
+  <div class="box"><h3>🔔 เรียกพนักงาน</h3>ลูกค้ากดปุ่มเรียกพนักงานได้ตลอดเวลา รายการจะขึ้นที่หน้าจอพนักงาน</div>
+  <div class="box"><h3>🧾 บิลของฉัน</h3>ลูกค้าดูรายการทั้งหมด สถานะแต่ละออเดอร์ และยอดรวมได้ อัปเดตเองอัตโนมัติ</div>
+</div>
+<div class="box tip">💡 ลูกค้าสั่งเพิ่มได้หลายครั้ง ทุกออเดอร์รวมอยู่ในบิลเดียวของโต๊ะนั้นจนกว่าพนักงานจะปิดโต๊ะ</div>
+
+<h2>③ ครัวและพนักงาน</h2>
+<p>หน้าจอ <b>ออเดอร์หน้าร้าน</b> แสดงออเดอร์ใหม่ พร้อม <b>เสียงเตือน</b> และสัญลักษณ์ 🔔 เมื่อมีออเดอร์ใหม่หรือลูกค้าเรียก</p>
+<div class="status">
+  <span class="pill p1">ใหม่</span>→<span class="pill p2">กำลังทำ</span>→<span class="pill p3">พร้อมเสิร์ฟ</span>→<span class="pill p4">เสิร์ฟแล้ว</span>
+</div>
+<div class="status small">ยกเลิกได้ทุกขั้นก่อนเสิร์ฟ → <span class="pill p5">ยกเลิก</span></div>
+<ul>
+  <li>กดปุ่ม <b>เริ่มทำ → พร้อมเสิร์ฟ → เสิร์ฟแล้ว</b> ตามลำดับ สถานะจะไปขึ้นที่มือถือลูกค้าเอง</li>
+  <li>แต่ละออเดอร์แสดงโต๊ะ เวลา จำนวน ตัวเลือก และหมายเหตุของลูกค้า</li>
+  <li>เมื่อลูกค้าเรียก ให้ไปบริการแล้วกด <b>เสร็จแล้ว</b></li>
+</ul>
+
+<h2 class="pb">④ ชำระเงินและปิดโต๊ะ</h2>
+<div class="flow">
+  <div class="step who-c"><b class="n">1</b>ลูกค้าดูยอดรวมใน <b>บิลของฉัน</b> หรือกดเรียกพนักงานเพื่อเช็คบิล <span class="who c">ลูกค้า</span></div><div class="arrow">↓</div>
+  <div class="step who-s"><b class="n">2</b>รับชำระเงินที่โต๊ะหรือเคาน์เตอร์ (เงินสด / โอน / PromptPay ตามที่ร้านใช้) <span class="who s">พนักงาน</span></div><div class="arrow">↓</div>
+  <div class="step who-s"><b class="n">3</b>กด <b>รับเงิน / ปิดโต๊ะ</b> ที่หน้าจอพนักงาน</div><div class="arrow">↓</div>
+  <div class="step who-sys"><b class="n">4</b>โต๊ะกลับเป็น <b>ว่าง</b> ลูกค้าคนถัดไปสแกน QR เดิมจะเริ่มบิลใหม่ ไม่เห็นรายการของคนก่อน <span class="who sys">ระบบ</span></div>
+</div>
+<div class="box warn">⚠️ ระบบยังไม่มีการรับชำระเงินออนไลน์ ร้านรับเงินตามปกติ แล้วพนักงานกดปิดโต๊ะในระบบ</div>
+
+<h2>ระหว่างวัน (เจ้าของร้าน)</h2>
+<ul>
+  <li><b>ของหมด</b> — กดปุ่ม "ของหมด" ที่เมนู ลูกค้าจะสั่งเมนูนั้นไม่ได้ทันที กด "เปิดขาย" เมื่อมีของ</li>
+  <li><b>แก้ราคา / เมนู / รูป</b> — แก้ได้ทันที มีผลกับออเดอร์ถัดไป</li>
+  <li><b>QR หลุดออกนอกร้าน</b> — กด "เปลี่ยน QR" ของโต๊ะนั้น QR เดิมจะใช้ไม่ได้ แล้วพิมพ์แปะใหม่</li>
+</ul>
+
+<h2>ความปลอดภัยของระบบ</h2>
+<ul>
+  <li>หน้าพนักงานและหน้าจัดการร้านต้องใช้รหัสผ่าน ลูกค้าเข้าไม่ได้</li>
+  <li>ราคาคิดจากระบบหลังร้านเท่านั้น ลูกค้าแก้ราคาเองไม่ได้</li>
+  <li>จำกัดการกดสั่งหรือเรียกพนักงานถี่เกินไป เพื่อกันการกดเล่น</li>
+  <li>ไม่เก็บชื่อ เบอร์โทร หรือข้อมูลส่วนตัวของลูกค้า</li>
+</ul>
+
+<div class="box">
+  <h3>ลิงก์ระบบตัวอย่าง</h3>
+  <div class="small">หน้าลูกค้า (ตัวอย่างโต๊ะ 1): https://fms.pnu.ac.th/qr-order/?t=1b161e6f46420a72e04c8df244a0f66cd1e7c39f938c4aae<br>
+  หน้าพนักงาน/ครัว: https://fms.pnu.ac.th/qr-order/staff.html<br>
+  หน้าจัดการร้าน: https://fms.pnu.ac.th/qr-order/admin.html</div>
+</div>
+</body></html>
