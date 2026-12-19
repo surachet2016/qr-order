@@ -1,0 +1,175 @@
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => new Intl.NumberFormat('th-TH', {style:'currency', currency:'THB'}).format(Number(n) || 0);
+let items = [], cats = [], tables = [], settings = {}, editing = null;
+
+async function api(action, data) {
+  const opt = data === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'}, body:JSON.stringify(data)};
+  const r = await fetch('api.php?action=' + encodeURIComponent(action), {credentials:'same-origin', cache:'no-store', ...opt});
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { location.href = 'login.html'; throw Error('กรุณาเข้าสู่ระบบ'); }
+  if (!r.ok || j.success === false) throw Error(j.error || j.message || 'เกิดข้อผิดพลาด');
+  return j.data ?? j;
+}
+const say = (s, ok) => { const a = $('#alert'); a.textContent = s || ''; a.className = ok ? 'ok' : ''; if (ok) setTimeout(() => { if (a.textContent === s) a.textContent = ''; }, 3000); };
+const tableUrl = t => { const u = new URL('./', location.href); u.searchParams.set('t', t.token); return u.href; };
+
+async function load() {
+  try {
+    const [m, t] = await Promise.all([api('menu'), api('tables')]);
+    items = m.items || []; cats = m.categories || []; tables = t.tables || [];
+    settings = Object.fromEntries((m.settings || []).map(s => [s.key, s.value]));
+    draw();
+  } catch (e) { say(e.message); }
+}
+
+function draw() {
+  $('#set-name').value = settings.name || 'ร้านตัวอย่าง นราคาเฟ่';
+  $('#set-banner').value = settings.banner || '';
+  $('#cats').innerHTML = cats.map(c => `<span class="chip">${esc(c.name)} <small>(${items.filter(i => +i.category_id === +c.id).length})</small>
+    <button class="link" data-k="cat" data-do="edit" data-id="${c.id}">แก้ไข</button>
+    <button class="link danger-text" data-k="cat" data-do="delete" data-id="${c.id}">ลบ</button></span>`).join('') || '<div class="empty">ยังไม่มีหมวด</div>';
+  $('#menus').innerHTML = cats.map(c => {
+    const list = items.filter(i => +i.category_id === +c.id);
+    return `<h3 class="cat-h">${esc(c.name)}</h3>` + (list.map(m => `<article class="row">
+      <div class="item-icon">${m.image ? `<img src="api.php?action=image&id=${m.id}&v=${esc(m.image)}" alt="">` : esc(m.emoji || '🍽️')}</div>
+      <div class="grow"><strong>${esc(m.name)}</strong>${+m.recommended ? ' <span class="tag">แนะนำ</span>' : ''}
+        <small>${esc(m.description || 'ไม่มีรายละเอียด')}</small>
+        <span class="price">${money(m.price)} · ${+m.sold_out ? '<b class="danger-text">หมด</b>' : 'พร้อมขาย'}</span></div>
+      <div class="row-actions">
+        <button class="ghost" data-k="menu" data-do="soldout" data-id="${m.id}">${+m.sold_out ? 'เปิดขาย' : 'ของหมด'}</button>
+        <button class="ghost" data-k="menu" data-do="edit" data-id="${m.id}">แก้ไข</button>
+        <button class="danger" data-k="menu" data-do="delete" data-id="${m.id}">ลบ</button></div></article>`).join('') || '<div class="empty">ไม่มีเมนูในหมวดนี้</div>');
+  }).join('');
+  $('#tables').innerHTML = tables.map(t => `<article class="row"><div class="item-icon">▦</div>
+    <div class="grow"><strong>โต๊ะ ${esc(t.number)}</strong><small>${t.session_id ? 'มีลูกค้าอยู่' : 'ว่าง'}</small></div>
+    <div class="row-actions">
+      <button class="ghost" data-k="table" data-do="qr" data-id="${t.id}">QR</button>
+      <button class="ghost" data-k="table" data-do="edit" data-id="${t.id}">แก้ไข</button>
+      <button class="ghost" data-k="table" data-do="regen" data-id="${t.id}">เปลี่ยน QR</button>
+      <button class="danger" data-k="table" data-do="delete" data-id="${t.id}">ลบ</button></div></article>`).join('') || '<div class="empty">ยังไม่มีโต๊ะ</div>';
+}
+
+function menuFields(m) {
+  return `<label>ชื่อเมนู<input name="name" required maxlength="100" value="${esc(m?.name)}"></label>
+  <div class="two"><label>หมวด<select name="category_id">${cats.map(c => `<option value="${c.id}" ${+c.id === +(m?.category_id ?? cats[0]?.id) ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+  <label>ราคา (บาท)<input name="price" type="number" min="0" max="10000" step="1" required value="${esc(m?.price ?? '')}"></label></div>
+  <label>รายละเอียด<textarea name="description" maxlength="500">${esc(m?.description)}</textarea></label>
+  <div class="two"><label>อีโมจิ (ใช้เมื่อไม่มีรูป)<input name="emoji" maxlength="8" value="${esc(m?.emoji || '🍽️')}"></label>
+  <label>รูปภาพ JPG/PNG/WebP ≤ 2MB<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label></div>
+  <label class="check"><input name="recommended" type="checkbox" ${+m?.recommended ? 'checked' : ''}> เมนูแนะนำ</label>
+  <label class="check"><input name="sold_out" type="checkbox" ${+m?.sold_out ? 'checked' : ''}> ของหมด (ลูกค้าสั่งไม่ได้)</label>
+  <label>ตัวเลือกเสริม (JSON — ขั้นสูง)<textarea name="options" rows="4" spellcheck="false">${esc(m?.options || '[]')}</textarea>
+  <small>เช่น [{"id":"size","name":"ขนาด","required":false,"choices":[{"id":"l","name":"พิเศษ","price":10}]}]</small></label>`;
+}
+
+function openEditor(kind, obj) {
+  editing = {kind, id: obj?.id};
+  const what = {menu:'เมนู', table:'โต๊ะ', cat:'หมวด'}[kind];
+  $('#form-title').textContent = (obj ? 'แก้ไข' : 'เพิ่ม') + what;
+  $('#fields').innerHTML = kind === 'menu' ? menuFields(obj)
+    : kind === 'table' ? `<label>ชื่อ/หมายเลขโต๊ะ<input name="number" required maxlength="30" value="${esc(obj?.number)}"></label>`
+    : `<label>ชื่อหมวด<input name="name" required maxlength="60" value="${esc(obj?.name)}"></label>`;
+  $('#editor').showModal(); $('#fields input').focus();
+}
+
+async function uploadImage(id, file) {
+  if (file.size > 2097152) throw Error('ไฟล์ต้องไม่เกิน 2MB');
+  const fd = new FormData(); fd.append('id', id); fd.append('image', file);
+  const r = await fetch('api.php?action=upload', {method:'POST', credentials:'same-origin', headers:{'X-Requested-With':'XMLHttpRequest'}, body:fd});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.success === false) throw Error(j.error || 'อัปโหลดรูปไม่สำเร็จ');
+}
+
+$('#edit-form').onsubmit = async e => {
+  e.preventDefault();
+  const btn = $('#edit-form button[type=submit]'); btn.disabled = true;
+  const f = new FormData(e.target), k = editing.kind;
+  try {
+    let data;
+    if (k === 'menu') {
+      const opts = String(f.get('options') || '[]').trim() || '[]';
+      try { if (!Array.isArray(JSON.parse(opts))) throw 0; } catch (_) { throw Error('ตัวเลือกเสริมต้องเป็น JSON array'); }
+      data = {name:String(f.get('name')).trim(), price:parseInt(f.get('price'), 10), category_id:+f.get('category_id'),
+        description:String(f.get('description')).trim(), emoji:String(f.get('emoji')).trim(),
+        recommended:f.has('recommended') ? 1 : 0, sold_out:f.has('sold_out') ? 1 : 0, options:opts};
+    } else if (k === 'table') data = {number:String(f.get('number')).trim()};
+    else data = {name:String(f.get('name')).trim()};
+    if (editing.id != null) data.id = editing.id;
+    await api({menu:'save_menu', table:'save_table', cat:'save_category'}[k], data);
+    const file = f.get('image');
+    if (k === 'menu' && file && file.size) {
+      let id = editing.id;
+      if (!id) { const m = await api('menu'); id = (m.items || []).at(-1)?.id; }
+      await uploadImage(id, file);
+    }
+    $('#editor').close(); await load(); say('บันทึกแล้ว', true);
+  } catch (err) { say(err.message); alert(err.message); }
+  finally { btn.disabled = false; }
+};
+
+function qrSvg(text, cell) { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({cellSize: cell, margin: 4}); }
+
+function showQr(t) {
+  $('#qr-shop').textContent = settings.name || 'ร้านตัวอย่าง นราคาเฟ่';
+  $('#qr-title').textContent = 'โต๊ะ ' + t.number;
+  $('#qr-url').textContent = tableUrl(t);
+  $('#qr-image').innerHTML = qrSvg(tableUrl(t), 7);
+  $('#qr-dialog').showModal();
+}
+
+function printAll() {
+  const shop = esc(settings.name || 'ร้านตัวอย่าง นราคาเฟ่');
+  const cards = tables.map(t => `<div class="card"><div class="shop">${shop}</div><div class="tb">โต๊ะ ${esc(t.number)}</div>${qrSvg(tableUrl(t), 5)}<div class="hint">สแกนเพื่อดูเมนูและสั่งอาหาร</div></div>`).join('');
+  const w = window.open('', '_blank');
+  if (!w) return say('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาต pop-up');
+  w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>QR ทุกโต๊ะ · ${shop}</title><style>
+    @page{size:A4;margin:10mm}body{font-family:"Noto Sans Thai",system-ui,sans-serif;margin:0}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm}
+    .card{border:1px dashed #999;border-radius:4mm;padding:4mm;text-align:center;break-inside:avoid}
+    .shop{font-size:11pt;color:#555}.tb{font-size:20pt;font-weight:800;margin:1mm 0}.card svg{width:100%;height:auto;max-width:52mm}
+    .hint{font-size:10pt}@media screen{body{padding:10mm}}</style></head><body><div class="grid">${cards}</div>
+    <script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);
+  w.document.close();
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button[data-do]'); if (!b) return;
+  const k = b.dataset.k, id = +b.dataset.id;
+  const obj = (k === 'menu' ? items : k === 'table' ? tables : cats).find(x => +x.id === id);
+  if (!obj) return;
+  try {
+    switch (b.dataset.do) {
+      case 'edit': return openEditor(k, obj);
+      case 'qr': return showQr(obj);
+      case 'soldout':
+        await api('save_menu', {...obj, sold_out: +obj.sold_out ? 0 : 1}); break;
+      case 'regen':
+        if (!confirm('สร้าง QR ใหม่ให้โต๊ะ ' + obj.number + '? QR เดิมที่พิมพ์ไว้จะใช้ไม่ได้')) return;
+        await api('regenerate_token', {id}); break;
+      case 'delete':
+        if (k === 'cat' && items.some(i => +i.category_id === id)) return say('ย้ายหรือลบเมนูในหมวดนี้ก่อน');
+        if (!confirm('ยืนยันการลบ?')) return;
+        await api({menu:'delete_menu', table:'delete_table', cat:'delete_category'}[k], {id}); break;
+    }
+    await load(); say('บันทึกแล้ว', true);
+  } catch (err) { say(err.message); }
+});
+
+$('#settings').onsubmit = async e => {
+  e.preventDefault();
+  try { await api('save_settings', {name:$('#set-name').value.trim(), banner:$('#set-banner').value.trim()}); await load(); say('บันทึกข้อมูลร้านแล้ว', true); }
+  catch (err) { say(err.message); }
+};
+$('#add-menu').onclick = () => cats.length ? openEditor('menu') : say('เพิ่มหมวดก่อน');
+$('#add-table').onclick = () => openEditor('table');
+$('#add-cat').onclick = () => openEditor('cat');
+$('#print-all').onclick = printAll;
+$('#close').onclick = $('#cancel').onclick = () => $('#editor').close();
+$('#qr-close').onclick = () => $('#qr-dialog').close();
+$('#print').onclick = () => window.print();
+$('#logout').onclick = async () => { try { await api('logout', {}); } finally { location.href = 'login.html'; } };
+load();
+})();
