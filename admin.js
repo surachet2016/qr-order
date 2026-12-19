@@ -68,15 +68,62 @@ $('#pp-save').onclick = async () => {
   catch (err) { set(err.message); }
 };
 
+const fmtD = s => { const [y, m, d] = String(s).split('-'); return `${+d} ${TMB[+m - 1]} ${+y + 543}`; };
+const BILL_ST = { due: ['รอชำระ', 'bs-due'], overdue: ['เกินกำหนด', 'bs-over'], submitted: ['สลิปรอตรวจ', 'bs-wait'], paid: ['จ่ายแล้ว ✓', 'bs-ok'] };
+let billData = null, billPaying = null;
 async function loadBilling() {
   try {
-    const b = await api('billing'), due = b.months.filter(m => m.status === 'due');
-    $('#billing-body').innerHTML = `<div class="bill-grid"><div class="bill-box"><span>เดือนนี้ (${esc(monthTh(b.month))}) · กำลังนับ</span><strong>${baht(b.current.amount)}</strong><span>${b.current.orders} ออเดอร์ × ${baht(b.rate)}</span></div>`
-      + (b.due ? `<div class="bill-box due"><span>ค้างชำระ</span><strong>${baht(b.due)}</strong><span>${b.due_months} เดือน</span></div>` : `<div class="bill-box ok"><span>ค้างชำระ</span><strong>฿0</strong><span>ไม่มียอดค้าง ✓</span></div>`) + '</div>'
-      + (due.length ? `<ul>${due.map(m => `<li>${esc(monthTh(m.month))}: ${m.orders} ออเดอร์ · ${baht(m.amount)}</li>`).join('')}</ul>` : '')
-      + `<p>คิดออเดอร์ละ ${baht(b.rate)} ทุกออเดอร์ที่ไม่ถูกยกเลิก (ทั้งโต๊ะและส่งถึงบ้าน) สรุปยอดรายเดือน ชำระกับผู้ดูแลระบบ</p>`;
+    const b = billData = await api('billing'), pay = b.pay_to || {};
+    const open = b.months.filter(m => ['due', 'overdue', 'submitted'].includes(m.status)), paid = b.months.filter(m => m.status === 'paid').slice(0, 3);
+    $('#billing').classList.toggle('is-overdue', b.overdue > 0);
+    const row = m => { const [t, c] = BILL_ST[m.status] || ['', '']; const canPay = pay.id && m.payload && m.status !== 'paid';
+      return `<li class="bill-row" data-month="${esc(m.month)}"><div><b>${esc(monthTh(m.month))}</b> · ${m.orders} ออเดอร์ · <b>${baht(m.amount)}</b><br><small>${m.status === 'paid' ? `ชำระแล้ว ${esc(fmtD(String(m.paid_at).slice(0, 10)))}` : `ครบกำหนด ${esc(fmtD(m.due_date))}`}${m.rejected ? ' · <b class="bs-bad">สลิปไม่ผ่าน กรุณาส่งใหม่</b>' : ''}</small></div><span class="bill-st ${c}">${t}</span>${canPay ? `<button type="button" class="button" data-bill-pay="${esc(m.month)}">${m.status === 'submitted' ? 'ส่งสลิปใหม่' : 'ชำระเงิน'}</button>` : ''}</li>`; };
+    $('#billing-body').innerHTML = (b.overdue > 0 ? `<p class="bill-alert" role="alert">⚠️ ค่าบริการเกินกำหนดชำระ ${baht(b.overdue)} (${b.overdue_months} เดือน) — กรุณาชำระโดยเร็ว</p>` : '')
+      + `<div class="bill-grid"><div class="bill-box"><span>เดือนนี้ (${esc(monthTh(b.month))}) · กำลังนับ</span><strong>${baht(b.current.amount)}</strong><span>${b.current.orders} ออเดอร์ × ${baht(b.rate)} · ครบกำหนด ${esc(fmtD(b.current.due_date))}</span></div>`
+      + (b.due ? `<div class="bill-box due"><span>ค้างชำระ</span><strong>${baht(b.due)}</strong><span>${b.due_months} เดือน${b.pending_slips ? ` · สลิปรอตรวจ ${b.pending_slips}` : ''}</span></div>` : `<div class="bill-box ok"><span>ค้างชำระ</span><strong>฿0</strong><span>ไม่มียอดค้าง ✓</span></div>`) + '</div>'
+      + (open.length || paid.length ? `<ul class="bill-list">${open.map(row).join('')}${paid.map(row).join('')}</ul>` : '')
+      + (!pay.id && open.length ? '<p class="bill-note">ผู้ดูแลระบบยังไม่ได้ตั้งบัญชีรับเงิน PromptPay — กรุณาติดต่อผู้ดูแลระบบเพื่อชำระ</p>' : '')
+      + `<p class="small">คิดออเดอร์ละ ${baht(b.rate)} ทุกออเดอร์ที่ไม่ถูกยกเลิก (ทั้งโต๊ะและส่งถึงบ้าน) · สรุปยอดเมื่อจบเดือน · <b>ชำระภายในวันที่ 5 ของเดือนถัดไป</b> ผ่าน QR PromptPay แล้วแนบสลิป</p>`;
   } catch (e) { $('#billing-body').textContent = 'โหลดค่าบริการไม่สำเร็จ: ' + e.message; }
 }
+async function billQrPng(svg, amount, label) {
+  const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
+  const cv = document.createElement('canvas'); cv.width = 640; cv.height = 780; const g = cv.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 40, 40, 560, 560);
+  g.fillStyle = '#1d2939'; g.textAlign = 'center'; g.font = 'bold 44px sans-serif'; g.fillText(baht(amount), 320, 670); g.font = '28px sans-serif'; g.fillText(label.slice(0, 40), 320, 725);
+  return cv.toDataURL('image/png');
+}
+function openBillPay(month) {
+  const m = billData && billData.months.find(x => x.month === month), pay = (billData || {}).pay_to || {}; if (!m || !m.payload) return;
+  billPaying = month; const svg = qrSvg(m.payload, 6);
+  $('#bp-title').textContent = 'ชำระค่าบริการ ' + monthTh(month);
+  $('#bp-body').innerHTML = `<p class="small">${m.orders} ออเดอร์ × ${baht(m.rate)} · ครบกำหนด ${esc(fmtD(m.due_date))}</p>
+    <p id="bp-amount" class="bp-amount" data-amount="${esc(m.amount)}">${baht(m.amount)}</p>
+    <div id="bp-qr" class="bp-qr" data-payload="${esc(m.payload)}" role="img" aria-label="QR PromptPay ${esc(baht(m.amount))}">${svg}</div>
+    <p>${pay.name ? `ชื่อบัญชี <b>${esc(pay.name)}</b><br>` : ''}PromptPay <b>${esc(pay.id)}</b></p>
+    <p><a id="bp-save" class="ghost" href="#" download="qr-order-fee-${esc(month)}.png">บันทึกรูป QR ลงเครื่อง</a></p>
+    <ol class="small bp-steps"><li>สแกน QR ด้วยแอปธนาคาร (หรือบันทึกรูปแล้วสแกนจากรูปภาพ) ยอดเงินจะขึ้นให้อัตโนมัติ</li><li>ตรวจชื่อบัญชีก่อนกดโอน</li><li>แนบสลิปแล้วกด “ส่งสลิป” ผู้ดูแลระบบจะตรวจและยืนยัน</li></ol>
+    <label>แนบสลิปการโอน<input id="bp-file" type="file" accept="image/png,image/jpeg,image/webp,image/*"></label>
+    <img id="bp-preview" class="bp-preview" alt="ตัวอย่างสลิป" hidden><p id="bp-msg" class="brand-msg" role="status" aria-live="polite"></p>`;
+  billQrPng(svg, m.amount, 'ค่าบริการ QR Order ' + monthTh(month)).then(u => { const a = $('#bp-save'); if (a) a.href = u; }).catch(() => {});
+  $('#bill-pay').showModal();
+}
+$('#billing').addEventListener('click', e => { const b = e.target.closest('[data-bill-pay]'); if (b) openBillPay(b.dataset.billPay); });
+$('#bill-pay').addEventListener('change', e => { if (e.target.id === 'bp-file' && e.target.files[0]) { const p = $('#bp-preview'); p.src = URL.createObjectURL(e.target.files[0]); p.hidden = false; $('#bp-msg').textContent = ''; } });
+$('#bp-close').onclick = () => $('#bill-pay').close();
+$('#bp-send').onclick = async () => {
+  const inp = $('#bp-file'), msg = $('#bp-msg'), btn = $('#bp-send'), set = (t, ok) => { msg.textContent = t; msg.style.color = ok ? '#067647' : '#b42318'; };
+  if (!inp || !inp.files[0]) return set('กรุณาเลือกรูปสลิปก่อน');
+  if (inp.files[0].size > 5242880) return set('ไฟล์สลิปต้องไม่เกิน 5MB');
+  btn.disabled = true; set('กำลังส่งสลิป…', true);
+  try {
+    const fd = new FormData(); fd.append('month', billPaying); fd.append('slip', inp.files[0]);
+    const r = await fetch(withShop('api.php') + '&action=billing_slip', {method:'POST', credentials:'same-origin', headers:{'X-Requested-With':'XMLHttpRequest'}, body:fd});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.success === false) throw Error(j.error || 'ส่งสลิปไม่สำเร็จ');
+    $('#bill-pay').close(); await loadBilling(); say('ส่งสลิปค่าบริการแล้ว รอผู้ดูแลระบบตรวจสอบ', true);
+  } catch (err) { set(err.message); } finally { btn.disabled = false; }
+};
 
 async function load() {
   try {

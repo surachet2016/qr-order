@@ -117,7 +117,14 @@ if($a==='report'){owner();
  $all=array_column(rows('SELECT name FROM items WHERE active=1'),'name');$sold=array_column($items,'name');
  reply(['kpi'=>$kpi,'daily'=>$daily,'monthly'=>$monthly,'yearly'=>$yearly,'items'=>$items,'hours'=>$hours,'unsold'=>array_values(array_diff($all,$sold)),'from'=>$from,'to'=>$to,'today'=>$today]);}
 if($a==='tables')reply(['tables'=>rows('SELECT * FROM tables ORDER BY id')]);
-if($a==='billing'){if(!defined('QR_ROOT'))define('QR_ROOT',ROOT);require_once ROOT.'/lib/billing.php';$bl=qr_billing(SLUG);$bl['months']=array_slice($bl['months'],0,12);reply($bl);}
+if($a==='billing'||$a==='billing_slip'){if(!defined('QR_ROOT'))define('QR_ROOT',ROOT);require_once ROOT.'/lib/billing.php';}
+if($a==='billing'){$bl=qr_billing(SLUG);$pp=qr_platform_pp();$bl['pay_to']=$pp;$bl['months']=array_slice($bl['months'],0,12);foreach($bl['months'] as &$x)if($pp['id']&&in_array($x['status'],['due','overdue','submitted'],true))$x['payload']=promptpay_payload($pp['id'],$x['amount']);unset($x);reply($bl);}
+if($a==='billing_slip'){post();$m=(string)($_POST['month']??'');if(!qr_valid_month($m)||$m>=date('Y-m'))err('ชำระได้เฉพาะเดือนที่จบรอบแล้ว');
+ $row=null;foreach(qr_billing(SLUG)['months'] as $x)if($x['month']===$m)$row=$x;if(!$row||!in_array($row['status'],['due','overdue','submitted'],true))err('เดือนนี้ไม่มียอดค้างชำระ');
+ $f=$_FILES['slip']??null;if(!$f||$f['error']!==UPLOAD_ERR_OK||$f['size']<1||$f['size']>5242880)err('ไฟล์สลิปต้องเป็นรูปภาพ ขนาดไม่เกิน 5MB');
+ $mime=(new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']);$ext=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'][$mime]??null;if(!$ext||!@getimagesize($f['tmp_name']))err('ไฟล์สลิปต้องเป็นรูปภาพ JPG PNG หรือ WebP');
+ ratelimit('bslip',3);$old=qr_slip_file(SLUG,$m);$name=bin2hex(random_bytes(16)).'.'.$ext;if(!move_uploaded_file($f['tmp_name'],qr_slip_dir().'/'.$name))err('บันทึกสลิปไม่สำเร็จ');
+ if(!qr_submit_slip(SLUG,$m,$name)){@unlink(qr_slip_dir().'/'.$name);err('บันทึกสลิปไม่สำเร็จ');}if($old&&$old!==$name)@unlink(qr_slip_dir().'/'.$old);reply(['success'=>true]);}
 if($a==='menu')reply(['items'=>rows('SELECT * FROM items ORDER BY id'),'categories'=>rows('SELECT * FROM categories ORDER BY sort,id'),'settings'=>rows('SELECT * FROM settings'),'pp_preview'=>promptpay_id(pcfg()['id'])?promptpay_payload(pcfg()['id'],1):null]);
 post();$b=body();$id=(int)($b['id']??0);
 switch($a){

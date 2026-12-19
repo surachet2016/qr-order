@@ -72,9 +72,10 @@ try {
     auth();
     if ($a === 'shops') {
         $rows = qr_platform()->query('SELECT * FROM shops ORDER BY created_at DESC, id DESC')->fetchAll();
-        foreach ($rows as &$r) { $r['stats'] = stats($r['slug']); $bl = qr_billing($r['slug']); $r['billing'] = ['current' => $bl['current'], 'due' => $bl['due'], 'due_months' => $bl['due_months']]; }
+        foreach ($rows as &$r) { $r['stats'] = stats($r['slug']); $bl = qr_billing($r['slug']); $r['billing'] = ['current' => $bl['current'], 'due' => $bl['due'], 'due_months' => $bl['due_months'], 'overdue' => $bl['overdue'], 'overdue_months' => $bl['overdue_months'], 'pending_slips' => $bl['pending_slips']]; }
         $cfg = qr_platform()->query("SELECT value FROM config WHERE key='google_client_id'")->fetchColumn() ?: '';
-        reply(['shops' => $rows, 'today' => date('Y-m-d'), 'google_client_id' => $cfg, 'fee_rate' => qr_fee_rate()]);
+        $pp = qr_platform_pp();
+        reply(['shops' => $rows, 'today' => date('Y-m-d'), 'google_client_id' => $cfg, 'fee_rate' => qr_fee_rate(), 'platform_pp' => $pp, 'pp_preview' => $pp['id'] ? promptpay_payload($pp['id'], 1) : null]);
     }
     if ($a === 'billing') {
         $slug = strtolower(trim((string)($_GET['slug'] ?? '')));
@@ -82,11 +83,25 @@ try {
         $r = shop_row($slug);
         reply(['shop' => ['slug' => $r['slug'], 'name' => $r['name']]] + qr_billing($slug));
     }
+    if ($a === 'bslip') {
+        $slug = strtolower(trim((string)($_GET['slug'] ?? ''))); $m = (string)($_GET['month'] ?? '');
+        if (!qr_valid_slug($slug) || !qr_valid_month($m)) { http_response_code(404); exit; }
+        $f = qr_slip_file($slug, $m); if (!$f) { http_response_code(404); exit; }
+        $file = qr_slip_dir() . '/' . $f; $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file);
+        if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) { http_response_code(404); exit; }
+        header('Content-Type: ' . $mime); header('Cache-Control: private, no-store'); header('Content-Disposition: inline'); readfile($file); exit;
+    }
     post(); $b = body();
     if ($a === 'save_config') {
         $id = trim((string)($b['google_client_id'] ?? ''));
         if ($id !== '' && !preg_match('/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/', $id)) err('Client ID ไม่ถูกต้อง (ต้องลงท้ายด้วย .apps.googleusercontent.com)');
         qr_platform()->prepare("INSERT INTO config(key,value) VALUES('google_client_id',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")->execute([$id]);
+        reply(['success' => true]);
+    }
+    if ($a === 'save_platform_pp') {
+        $id = preg_replace('/\D/', '', (string)($b['id'] ?? ''));
+        if ($id !== '' && promptpay_id($id) === null) err('หมายเลข PromptPay ไม่ถูกต้อง — ใช้เบอร์มือถือ 10 หลัก, เลขบัตรประชาชน/เลขผู้เสียภาษี 13 หลัก หรือ e-Wallet 15 หลัก');
+        qr_set_cfg('platform_pp_id', $id); qr_set_cfg('platform_pp_name', text($b['name'] ?? '', 100));
         reply(['success' => true]);
     }
     if ($a === 'save_fee') {
@@ -137,6 +152,10 @@ try {
         case 'mark_paid':
             shop_row($slug);
             if (!qr_mark_paid($slug, (string)($b['month'] ?? ''))) err('บันทึกการชำระได้เฉพาะเดือนที่จบรอบแล้ว');
+            reply(['success' => true] + qr_billing($slug));
+        case 'reject_slip':
+            shop_row($slug);
+            if (!qr_reject_slip($slug, (string)($b['month'] ?? ''))) err('ไม่มีสลิปรอตรวจของเดือนนี้');
             reply(['success' => true] + qr_billing($slug));
         case 'mark_unpaid':
             shop_row($slug);

@@ -6,7 +6,7 @@
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:12px 0}
 .stat.fee{background:#fff7ed;border-color:#fed7aa}
 .bill-t{width:100%;border-collapse:collapse;font-size:.95rem}.bill-t th,.bill-t td{padding:9px 6px;border-bottom:1px solid #eaecf0;text-align:right}.bill-t th:first-child,.bill-t td:first-child{text-align:left}.bill-t td:last-child{white-space:nowrap}
-.fee-note{color:#93370d;font-weight:600}
+.fee-note{color:#93370d;font-weight:600}.stat.over{background:#fef3f2;border-color:#fda29b}.stat.over strong{color:#b42318}.stat.wait{background:#eff8ff;border-color:#b2ddff}.b-slip{background:#eff8ff;color:#175cd3}.slip-link{font-weight:700}#ppp-preview svg{width:140px;height:auto;background:#fff;border-radius:10px}#bill{max-width:680px}
 .shop{display:grid;grid-template-columns:1.6fr 1fr 1fr auto;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid #e6e8ee}
 @media(max-width:900px){.shop{grid-template-columns:1fr}}
 .shop small{display:block;color:#667085}
@@ -38,7 +38,10 @@ dialog{max-width:560px;width:94vw}
     <form id="cfg" class="toolbar"><input id="gcid" style="flex:1;min-width:260px" placeholder="xxxxxxxx-xxxx.apps.googleusercontent.com"><button class="button">บันทึก Client ID</button></form>
     <p class="small" id="cfg-status"></p>
     <h3 style="margin:22px 0 6px">ค่าบริการระบบ</h3><p class="small">คิดกับทุกร้าน ต่อออเดอร์ที่ไม่ถูกยกเลิก (ทั้งโต๊ะและส่งถึงบ้าน) รอบบิลตามเดือนปฏิทิน · เดือนที่บันทึกว่าจ่ายแล้วจะล็อกยอดไว้ ไม่เปลี่ยนตามอัตราใหม่</p>
-    <form id="fee" class="toolbar"><label>บาทต่อออเดอร์ <input id="fee-rate" type="number" min="0" max="1000" step="0.01" style="width:110px"></label><button class="button">บันทึกค่าบริการ</button><span id="fee-msg" class="small" role="status"></span></form></section>
+    <form id="fee" class="toolbar"><label>บาทต่อออเดอร์ <input id="fee-rate" type="number" min="0" max="1000" step="0.01" style="width:110px"></label><button class="button">บันทึกค่าบริการ</button><span id="fee-msg" class="small" role="status"></span></form>
+    <h3 style="margin:22px 0 6px">บัญชีรับค่าบริการ (PromptPay)</h3><p class="small">ร้านจะเห็น QR พร้อมยอดของแต่ละเดือนในหน้าจัดการร้าน สแกนจ่ายแล้วแนบสลิป · กำหนดชำระภายในวันที่ 5 ของเดือนถัดไป · เลยกำหนดจะขึ้นป้าย “เกินกำหนด” (ระบบไม่ระงับร้านเอง)</p>
+    <form id="ppp" class="toolbar"><label>หมายเลข PromptPay <input id="ppp-id" inputmode="numeric" maxlength="20" placeholder="เบอร์มือถือ / เลขบัตร / เลขผู้เสียภาษี" style="width:230px"></label><label>ชื่อบัญชี <input id="ppp-name" maxlength="100" style="width:220px"></label><button class="button" id="ppp-save">บันทึกบัญชีรับเงิน</button><span id="ppp-msg" class="small" role="status"></span></form>
+    <div id="ppp-preview-wrap" hidden><p class="small">QR ทดสอบ ฿1 — สแกนด้วยแอปธนาคารเพื่อตรวจชื่อบัญชี (ไม่ต้องกดโอน)</p><div id="ppp-preview"></div></div></section>
   <section class="panel">
     <div class="section-head"><div><span class="eyebrow">SHOPS</span><h2>ร้านค้าทั้งหมด</h2></div>
       <div class="toolbar"><input id="q" placeholder="ค้นหาชื่อ/รหัสร้าน"><select id="f"><option value="">ทุกสถานะ</option><option value="active">เปิดใช้งาน</option><option value="expiring">ใกล้หมดอายุ (≤14 วัน)</option><option value="expired">หมดอายุ</option><option value="suspended">ระงับ</option></select>
@@ -81,5 +84,6 @@ dialog{max-width:560px;width:94vw}
   <p class="small">เดือนปัจจุบันยังนับอยู่ บันทึกการชำระได้เมื่อจบเดือนแล้ว</p>
 </div></dialog>
 
-<script src="super.js?v=billing1"></script>
+<script src="qr.js"></script>
+<script src="super.js?v=billpay1"></script>
 </body></html>

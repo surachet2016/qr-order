@@ -30,15 +30,15 @@ function state(s) {
 
 async function load() {
   try {
-    const j = await api('shops'); shops = j.shops; today = j.today; feeRate = j.fee_rate ?? 1; show(true); draw(); say(''); if (document.activeElement !== $('#fee-rate')) $('#fee-rate').value = feeRate; if (document.activeElement !== $('#gcid')) $('#gcid').value = j.google_client_id || ''; $('#cfg-status').textContent = j.google_client_id ? '✅ ตั้งค่าแล้ว — ลูกค้าทุกร้านใช้ Login with Google ได้' : '⚠️ ยังไม่ได้ตั้งค่า — หน้าสั่งส่งถึงบ้านจะยังใช้ไม่ได้';
+    const j = await api('shops'); shops = j.shops; today = j.today; feeRate = j.fee_rate ?? 1; show(true); draw(); say(''); if (document.activeElement !== $('#fee-rate')) $('#fee-rate').value = feeRate; drawPlatformPP(j); if (document.activeElement !== $('#gcid')) $('#gcid').value = j.google_client_id || ''; $('#cfg-status').textContent = j.google_client_id ? '✅ ตั้งค่าแล้ว — ลูกค้าทุกร้านใช้ Login with Google ได้' : '⚠️ ยังไม่ได้ตั้งค่า — หน้าสั่งส่งถึงบ้านจะยังใช้ไม่ได้';
   } catch (e) { if (!$('#app').hidden) say(e.message); }
 }
 
 function draw() {
   const act = shops.filter(s => ['active', 'expiring'].includes(state(s)[0]));
   const sum = k => shops.reduce((n, s) => n + (s.stats?.[k] || 0), 0);
-  const feeNow = shops.reduce((n, s) => n + (s.billing?.current?.amount || 0), 0), feeDue = shops.reduce((n, s) => n + (s.billing?.due || 0), 0);
-  $('#kpis').innerHTML = [['ร้านทั้งหมด', shops.length], ['ใช้งานอยู่', act.length], ['ออเดอร์วันนี้ (ทุกร้าน)', sum('orders_today')], ['ยอดขายวันนี้ (ทุกร้าน)', money(sum('sales_today'))], ['ค่าบริการเดือนนี้ (ทุกร้าน)', baht(feeNow), 'fee'], ['ค้างชำระรวม', baht(feeDue), 'fee']]
+  const feeNow = shops.reduce((n, s) => n + (s.billing?.current?.amount || 0), 0), feeDue = shops.reduce((n, s) => n + (s.billing?.due || 0), 0), feeOver = shops.reduce((n, s) => n + (s.billing?.overdue || 0), 0), overShops = shops.filter(s => s.billing?.overdue > 0).length, slips = shops.reduce((n, s) => n + (s.billing?.pending_slips || 0), 0);
+  $('#kpis').innerHTML = [['ร้านทั้งหมด', shops.length], ['ใช้งานอยู่', act.length], ['ออเดอร์วันนี้ (ทุกร้าน)', sum('orders_today')], ['ยอดขายวันนี้ (ทุกร้าน)', money(sum('sales_today'))], ['ค่าบริการเดือนนี้ (ทุกร้าน)', baht(feeNow), 'fee'], ['ค้างชำระรวม', baht(feeDue), 'fee'], ['เกินกำหนดชำระ' + (overShops ? ` (${overShops} ร้าน)` : ''), baht(feeOver), feeOver ? 'fee over' : 'fee'], ['สลิปรอตรวจ', slips, slips ? 'fee wait' : 'fee']]
     .map(([k, v, c]) => `<div class="stat ${c || ''}"><strong>${v}</strong><span>${k}</span></div>`).join('');
   const q = $('#q').value.trim().toLowerCase(), f = $('#f').value;
   const list = shops.filter(s => (!q || s.name.toLowerCase().includes(q) || s.slug.includes(q)) && (!f || state(s)[0] === f));
@@ -46,7 +46,7 @@ function draw() {
     const st = s.stats || {}, [, badge] = state(s);
     return `<div class="shop">
       <div><strong>${esc(s.name)}</strong> ${badge}<small>รหัส: ${esc(s.slug)}${s.plan ? ' · ' + esc(s.plan) : ''}${s.contact ? ' · ' + esc(s.contact) : ''}</small>${s.note ? `<small>📝 ${esc(s.note)}</small>` : ''}</div>
-      <div><small>วันนี้</small><strong>${st.orders_today || 0} ออเดอร์ · ${money(st.sales_today)}</strong><small>เดือนนี้ ${money(st.sales_month)}</small><small>ค่าบริการเดือนนี้ ${baht(s.billing?.current?.amount)} (${s.billing?.current?.orders || 0} ออเดอร์)</small>${s.billing?.due ? `<small class="fee-note">ค้างชำระ ${baht(s.billing.due)} (${s.billing.due_months} เดือน)</small>` : ''}</div>
+      <div><small>วันนี้</small><strong>${st.orders_today || 0} ออเดอร์ · ${money(st.sales_today)}</strong><small>เดือนนี้ ${money(st.sales_month)}</small><small>ค่าบริการเดือนนี้ ${baht(s.billing?.current?.amount)} (${s.billing?.current?.orders || 0} ออเดอร์)</small>${s.billing?.due ? `<small class="fee-note">ค้างชำระ ${baht(s.billing.due)} (${s.billing.due_months} เดือน)</small>` : ''}${s.billing?.overdue ? `<small><span class="badge b-off">เกินกำหนด ${baht(s.billing.overdue)}</span></small>` : ''}${s.billing?.pending_slips ? `<small><span class="badge b-slip">🧾 สลิปรอตรวจ ${s.billing.pending_slips}</span></small>` : ''}</div>
       <div><small>โต๊ะ ${st.tables || 0} (มีลูกค้า ${st.open_tables || 0}) · เมนู ${st.items || 0}</small><small>ออเดอร์ล่าสุด: ${esc(st.last_order || '—')}</small></div>
       <div class="acts">
         <button class="button" data-a="open" data-s="${esc(s.slug)}">เข้าหลังร้าน</button>
@@ -60,21 +60,24 @@ function draw() {
   }).join('') || '<div class="empty">ยังไม่มีร้าน</div>';
 }
 
-const STATUS = {current: '<span class="badge b-warn">กำลังนับ</span>', due: '<span class="badge b-off">ค้างชำระ</span>', paid: '<span class="badge b-on">จ่ายแล้ว</span>', none: '<span class="small">ไม่มีออเดอร์</span>'};
+const STATUS = {current: '<span class="badge b-warn">กำลังนับ</span>', due: '<span class="badge b-warn">รอชำระ</span>', overdue: '<span class="badge b-off">เกินกำหนด</span>', submitted: '<span class="badge b-slip">สลิปรอตรวจ</span>', paid: '<span class="badge b-on">จ่ายแล้ว</span>', none: '<span class="small">ไม่มีออเดอร์</span>'};
+const fmtD = s => { const [y, m, d] = String(s).split('-'); return `${+d} ${TM[+m - 1]} ${+y + 543}`; };
 function drawBill(j) {
   $('#bill-title').textContent = 'ค่าบริการ · ' + j.shop.name;
   $('#bill-sum').innerHTML = `อัตราปัจจุบัน <b>${baht(j.rate)}</b> ต่อออเดอร์ · เดือนนี้ <b>${baht(j.current.amount)}</b> (${j.current.orders} ออเดอร์) · ค้างชำระ <b>${baht(j.due)}</b>`;
-  $('#bill-t').innerHTML = '<tr><th>เดือน</th><th>ออเดอร์</th><th>ยอด</th><th>สถานะ</th><th></th></tr>' + j.months.map(m => `<tr data-month="${esc(m.month)}"><td>${esc(monthTh(m.month))}</td><td>${m.orders}</td><td>${baht(m.amount)}${m.status === 'paid' && m.rate !== j.rate ? ` <small class="small">(${baht(m.rate)}/ออเดอร์)</small>` : ''}</td><td>${STATUS[m.status] || ''}${m.paid_at ? `<br><small class="small">${esc(m.paid_at.slice(0, 10))}</small>` : ''}</td><td>${m.status === 'due' ? `<button class="button" data-pay="${esc(m.month)}">บันทึกว่าจ่ายแล้ว</button>` : m.status === 'paid' ? `<button class="ghost" data-unpay="${esc(m.month)}">ยกเลิกสถานะจ่าย</button>` : ''}</td></tr>`).join('');
+  $('#bill-t').innerHTML = '<tr><th>เดือน</th><th>ออเดอร์</th><th>ยอด</th><th>สถานะ</th><th></th></tr>' + j.months.map(m => `<tr data-month="${esc(m.month)}"><td>${esc(monthTh(m.month))}</td><td>${m.orders}</td><td>${baht(m.amount)}${m.status === 'paid' && m.rate !== j.rate ? ` <small class="small">(${baht(m.rate)}/ออเดอร์)</small>` : ''}</td><td>${STATUS[m.status] || ''}${m.paid_at ? `<br><small class="small">${esc(m.paid_at.slice(0, 10))}</small>` : ['due', 'overdue', 'submitted'].includes(m.status) ? `<br><small class="small">ครบกำหนด ${esc(fmtD(m.due_date))}</small>` : ''}${m.rejected ? '<br><small class="small">สลิปก่อนหน้าไม่ผ่าน</small>' : ''}${m.slip ? `<br><a class="slip-link" target="_blank" rel="noopener" href="super-api.php?action=bslip&slug=${encodeURIComponent(billSlug)}&month=${encodeURIComponent(m.month)}">🧾 ดูสลิป</a>` : ''}</td><td>${['due', 'overdue', 'submitted'].includes(m.status) ? `<button class="button" data-pay="${esc(m.month)}">${m.status === 'submitted' ? 'ยืนยันรับเงิน' : 'บันทึกว่าจ่ายแล้ว'}</button>${m.status === 'submitted' ? ` <button class="ghost" data-reject="${esc(m.month)}">สลิปไม่ถูกต้อง</button>` : ''}` : m.status === 'paid' ? `<button class="ghost" data-unpay="${esc(m.month)}">ยกเลิกสถานะจ่าย</button>` : ''}</td></tr>`).join('');
 }
 async function openBill(slug) { billSlug = slug; $('#bill-sum').textContent = 'กำลังโหลด…'; $('#bill-t').innerHTML = ''; drawBill(await api('billing', undefined, '&slug=' + encodeURIComponent(slug))); if (!$('#bill').open) $('#bill').showModal(); }
 $('#bill').addEventListener('close', () => { billSlug = null; load(); });
 $('#bill-t').addEventListener('click', async e => {
-  const p = e.target.closest('[data-pay]'), u = e.target.closest('[data-unpay]'); if (!p && !u || !billSlug) return;
-  const month = (p || u).dataset[p ? 'pay' : 'unpay'], s = shops.find(x => x.slug === billSlug);
+  const p = e.target.closest('[data-pay]'), u = e.target.closest('[data-unpay]'), x = e.target.closest('[data-reject]'), el = p || u || x; if (!el || !billSlug) return;
+  const month = p ? p.dataset.pay : u ? u.dataset.unpay : x.dataset.reject, s = shops.find(y => y.slug === billSlug);
   if (u && !confirm(`ยกเลิกสถานะ "จ่ายแล้ว" ของ ${monthTh(month)}? ยอดจะกลับมาคำนวณตามอัตราปัจจุบัน`)) return;
-  (p || u).disabled = true;
-  try { const j = await api(p ? 'mark_paid' : 'mark_unpaid', {slug: billSlug, month}); drawBill({...j, shop: {name: s ? s.name : billSlug}}); }
-  catch (err) { alert(err.message); (p || u).disabled = false; }
+  if (x && !confirm(`แจ้งร้านว่าสลิปเดือน ${monthTh(month)} ไม่ถูกต้อง และให้ส่งใหม่?`)) return;
+  if (p && !confirm(`ยืนยันว่าได้รับค่าบริการเดือน ${monthTh(month)} เข้าบัญชีแล้ว?`)) return;
+  el.disabled = true;
+  try { const j = await api(p ? 'mark_paid' : u ? 'mark_unpaid' : 'reject_slip', {slug: billSlug, month}); drawBill({...j, shop: {name: s ? s.name : billSlug}}); }
+  catch (err) { alert(err.message); el.disabled = false; }
 });
 
 function openEdit(s) {
@@ -151,6 +154,18 @@ $('#login').onsubmit = async e => {
 $('#logout').onclick = async () => { try { await api('logout', {}); } finally { show(false); } };
 $('#add').onclick = () => openEdit(null);
 $('#cfg').onsubmit = async e => { e.preventDefault(); try { await api('save_config', {google_client_id: $('#gcid').value.trim()}); say('บันทึก Client ID แล้ว', true); await load(); } catch (err) { say(err.message); } };
+function drawPlatformPP(j) {
+  const pp = j.platform_pp || {};
+  if (document.activeElement !== $('#ppp-id')) $('#ppp-id').value = pp.id || '';
+  if (document.activeElement !== $('#ppp-name')) $('#ppp-name').value = pp.name || '';
+  $('#ppp-preview').innerHTML = j.pp_preview && typeof qrcode === 'function' ? (() => { const q = qrcode(0, 'M'); q.addData(j.pp_preview); q.make(); return q.createSvgTag({cellSize: 4, margin: 4}); })() : '';
+  $('#ppp-preview-wrap').hidden = !j.pp_preview;
+}
+$('#ppp').onsubmit = async e => {
+  e.preventDefault(); const m = $('#ppp-msg'), set = (t, ok) => { m.textContent = t; m.style.color = ok ? '#067647' : '#b42318'; };
+  try { await api('save_platform_pp', {id: $('#ppp-id').value.trim(), name: $('#ppp-name').value.trim()}); await load(); set('บันทึกบัญชีรับค่าบริการแล้ว ✓', true); }
+  catch (err) { set(err.message); }
+};
 $('#fee').onsubmit = async e => {
   e.preventDefault(); const m = $('#fee-msg');
   try { const j = await api('save_fee', {rate: +$('#fee-rate').value}); m.textContent = 'บันทึกค่าบริการต่อออเดอร์แล้ว ✓'; m.style.color = '#067647'; $('#fee-rate').value = j.rate; await load(); }
