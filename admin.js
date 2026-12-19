@@ -17,12 +17,44 @@ async function api(action, data) {
 const say = (s, ok) => { const a = $('#alert'); a.textContent = s || ''; a.className = ok ? 'ok' : ''; if (ok) setTimeout(() => { if (a.textContent === s) a.textContent = ''; }, 3000); };
 const tableUrl = t => { const u = new URL('./', location.href); u.searchParams.set('s', SHOP); u.searchParams.set('t', t.token); return u.href; };
 
+// --- Shop branding: theme preset + logo ---
+const PALETTES = { forest:['#243e36','#faf7ef','#f4d78b'], ocean:['#1f3a5f','#f5f8fb','#f6d38b'], terracotta:['#7a2e1c','#fbf5ee','#f3c98b'], berry:['#6b2155','#fcf6f9','#f7c6d9'], charcoal:['#1f2328','#f7f7f5','#f2c94c'], matcha:['#3d5a2a','#f7f8f0','#e9d88a'] };
+let brand = { theme: 'forest', logo_url: null };
+const note = (id, m, ok) => { const el = $(id); if (!el) return; el.textContent = m || ''; el.style.color = ok ? '#067647' : '#b42318'; };
+function drawBrand() {
+  const names = (window.qrBrand && qrBrand.themes) || {};
+  const cur = (settings.theme && PALETTES[settings.theme]) ? settings.theme : 'forest';
+  $('#theme-grid').innerHTML = Object.entries(PALETTES).map(([k, [ink, paper, acc]]) => `<label class="theme-card"><input type="radio" name="theme" value="${k}" ${k === cur ? 'checked' : ''}><span class="swatch" aria-hidden="true"><i style="background:${ink}"></i><i style="background:${paper}"></i><i style="background:${acc}"></i></span><span>${esc(names[k] || k)}</span></label>`).join('');
+  const p = $('#logo-preview');
+  if (brand.logo_url) { const img = new Image(); img.className = 'brand-logo'; img.alt = 'โลโก้ร้าน'; img.src = brand.logo_url; p.replaceChildren(img); } else p.textContent = 'ยังไม่มีโลโก้';
+  $('#logo-remove').hidden = !brand.logo_url;
+}
+function setBrand(b) { brand = { theme: (b && b.theme) || 'forest', logo_url: (b && b.logo_url) || null }; if (window.qrBrand) qrBrand.apply(brand); }
+$('#theme-grid').addEventListener('change', e => { if (e.target.name === 'theme' && window.qrBrand) { qrBrand.preview(e.target.value); note('#settings-msg', 'กำลังดูตัวอย่าง — กด “บันทึกข้อมูลร้าน” เพื่อใช้ธีมนี้', true); } });
+$('#logo-file').addEventListener('change', async e => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  if (file.size > 2097152) return note('#logo-msg', 'ไฟล์ต้องไม่เกิน 2MB');
+  note('#logo-msg', 'กำลังอัปโหลด…', true);
+  try {
+    const fd = new FormData(); fd.append('logo', file);
+    const r = await fetch(withShop('api.php') + '&action=upload_logo', {method:'POST', credentials:'same-origin', headers:{'X-Requested-With':'XMLHttpRequest'}, body:fd});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.success === false) throw Error(j.error || 'อัปโหลดโลโก้ไม่สำเร็จ');
+    setBrand(j.brand); drawBrand(); note('#logo-msg', 'บันทึกโลโก้แล้ว ✓', true);
+  } catch (err) { note('#logo-msg', err.message); }
+});
+$('#logo-remove').onclick = async () => {
+  if (!confirm('ลบโลโก้ร้าน?')) return;
+  try { await api('delete_logo', {}); setBrand({ theme: brand.theme, logo_url: null }); drawBrand(); note('#logo-msg', 'ลบโลโก้แล้ว', true); }
+  catch (err) { note('#logo-msg', err.message); }
+};
+
 async function load() {
   try {
     const [m, t] = await Promise.all([api('menu'), api('tables')]);
     items = m.items || []; cats = m.categories || []; tables = t.tables || [];
     settings = Object.fromEntries((m.settings || []).map(s => [s.key, s.value]));
-    draw(); drawDelivery();
+    draw(); drawDelivery(); drawBrand();
   } catch (e) { say(e.message); }
 }
 
@@ -206,8 +238,9 @@ document.addEventListener('click', async e => {
 
 $('#settings').onsubmit = async e => {
   e.preventDefault();
-  try { await api('save_settings', {name:$('#set-name').value.trim(), banner:$('#set-banner').value.trim()}); await load(); say('บันทึกข้อมูลร้านแล้ว', true); }
-  catch (err) { say(err.message); }
+  const theme = (document.querySelector('input[name=theme]:checked') || {}).value || 'forest';
+  try { await api('save_settings', {name:$('#set-name').value.trim(), banner:$('#set-banner').value.trim(), theme}); setBrand({ theme, logo_url: brand.logo_url }); await load(); say('บันทึกข้อมูลร้านแล้ว', true); note('#settings-msg', 'บันทึกข้อมูลร้านแล้ว ✓', true); }
+  catch (err) { say(err.message); note('#settings-msg', err.message); }
 };
 $('#add-menu').onclick = () => cats.length ? openEditor('menu') : say('เพิ่มหมวดก่อน');
 $('#add-table').onclick = () => openEditor('table');
@@ -217,5 +250,5 @@ $('#close').onclick = $('#cancel').onclick = () => $('#editor').close();
 $('#qr-close').onclick = () => $('#qr-dialog').close();
 $('#print').onclick = () => window.print();
 $('#logout').onclick = async () => { try { await api('logout', {}); } finally { location.href = withShop('login.html'); } };
-api('me').then(m=>{if(m.role!=='owner'){location.href=withShop('staff.html');return}load()}).catch(e=>say(e.message));
+api('me').then(m=>{if(m.role!=='owner'){location.href=withShop('staff.html');return}setBrand(m.brand);load()}).catch(e=>say(e.message));
 })();

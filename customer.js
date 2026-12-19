@@ -96,6 +96,7 @@ const DELIVERY = !token && new URLSearchParams(location.search).has('delivery');
       state.categories = list(data.categories);
       state.orders = data.orders || [];
       state.session = data.session || {};
+      if (data.brand && window.qrBrand) qrBrand.apply(data.brand);
       $('shop-name').textContent = typeof data.shop === 'string' ? data.shop : label(data.shop || {}) || 'ร้านตัวอย่าง นราคาเฟ่'; { const nm = $('shop-name').textContent.trim(); const lg = document.getElementById('shop-logo'); if (lg && nm) lg.textContent = [...nm.replace(/^ร้าน(ตัวอย่าง)?\s*/,'')][0] || '🍽'; const bn = document.getElementById('shop-banner'); if (bn && data.shop && data.shop.banner) bn.textContent = data.shop.banner; document.title = nm + ' · สั่งอาหาร'; }
       if (DELIVERY) { state.customer = data.customer; state.quote = data.quote; state.delivery = data.delivery; state.gcid = data.google_client_id; renderAccount(); if (initial) { renderMenu(); restorePendingLogin(); } renderDeliveryOrders(); notice(data.delivery && data.delivery.enabled ? '' : 'ร้านปิดรับออเดอร์ส่งถึงบ้านชั่วคราว'); return; }
       const table = data.table;

@@ -104,5 +104,5 @@ $('#csv').onclick = () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'})); a.download = `sales-${SHOP}-${last.from}_${last.to}.csv`; a.click();
 };
 $('#logout').onclick = async () => { try { await fetch(withShop('api.php') + '&action=logout', {method: 'POST', headers: {'X-Requested-With': 'XMLHttpRequest'}}); } finally { location.href = withShop('login.html'); } };
-api('me').then(m => { $('#shopname').textContent = m.shop + ' — สรุปยอดขายและเมนูขายดี'; document.title = 'รายงานยอดขาย · ' + m.shop; if (m.role !== 'owner') location.href = withShop('staff.html'); else pick('30'); }).catch(e => $('#alert').textContent = e.message);
+api('me').then(m => { if (window.qrBrand) qrBrand.apply(m.brand); $('#shopname').textContent = m.shop + ' — สรุปยอดขายและเมนูขายดี'; document.title = 'รายงานยอดขาย · ' + m.shop; if (m.role !== 'owner') location.href = withShop('staff.html'); else pick('30'); }).catch(e => $('#alert').textContent = e.message);
 })();

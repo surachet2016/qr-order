@@ -1,0 +1,53 @@
+/* Shop themes. Each preset only remaps the shared colour tokens; layout lives in cafe.css. */
+html[data-theme="ocean"]     { --ink:#1f3a5f; --ink-2:#2d4f7c; --paper:#f5f8fb; --spice:#9a4a1c; --butter:#f6d38b; --line:#d5dde6; --sub:#4f5d6b; --soft:#e7edf4; --accent:#9a4a1c; --muted:#4f5d6b; }
+html[data-theme="terracotta"]{ --ink:#7a2e1c; --ink-2:#93412b; --paper:#fbf5ee; --spice:#6b4f12; --butter:#f3c98b; --line:#e6d6c6; --sub:#66564c; --soft:#f1e6da; --accent:#6b4f12; --muted:#66564c; }
+html[data-theme="berry"]     { --ink:#6b2155; --ink-2:#84306b; --paper:#fcf6f9; --spice:#9b3b2a; --butter:#f7c6d9; --line:#ecd8e2; --sub:#665360; --soft:#f4e7ee; --accent:#9b3b2a; --muted:#665360; }
+html[data-theme="charcoal"]  { --ink:#1f2328; --ink-2:#3a4048; --paper:#f7f7f5; --spice:#b0441d; --butter:#f2c94c; --line:#dcdcd8; --sub:#5a5e64; --soft:#ebebe8; --accent:#b0441d; --muted:#5a5e64; }
+html[data-theme="matcha"]    { --ink:#3d5a2a; --ink-2:#4f7036; --paper:#f7f8f0; --spice:#8a5a14; --butter:#e9d88a; --line:#dbe0cc; --sub:#586250; --soft:#e9edde; --accent:#8a5a14; --muted:#586250; }
+
+@media screen {
+  html[data-theme] { background: var(--paper); color: var(--ink); }
+  html[data-theme] body { background: var(--paper); }
+  /* Remap colours that older stylesheets hard-code to the default green. */
+  .chip.active, .tabs .selected, .presets .selected { background: var(--ink, #243e36); border-color: var(--ink, #243e36); color: #fff; }
+  .primary-button, .add-button, .cart-bar button, header.top, .menu-mast { background: var(--ink, #243e36); }
+  .add-button:hover:not(:disabled), .primary-button:hover, .cart-bar button:hover, .button:hover { background: var(--ink-2, #33594b); }
+  .icon-button, .outline-button, .quantity button, .close-button { color: var(--ink, #243e36); }
+  .option:has(input:checked) { border-color: var(--ink, #243e36); background: var(--soft, #f0f6ef); }
+  .option input { accent-color: var(--ink, #243e36); }
+  .cart-badge { background: var(--butter, #e9bc76); color: var(--ink, #243e36); }
+  .toast { background: var(--ink, #193c35); }
+  .help-card { background: var(--soft, #edece0); }
+  .section-heading { border-bottom-color: var(--ink, #243e36); }
+  .grow .price { color: var(--ink, #397657); }
+  .top nav a:hover { background: rgba(255,255,255,.16); color: #fff; }
+  .top p, #hero-banner, #shop-banner { color: rgba(255,255,255,.8); }
+  .top .eyebrow, .menu-mast .folio, .menu-mast .wordmark b { color: var(--butter, #ffc16c); }
+
+  /* Logo */
+  [data-brand-logo]:empty { display: none; }
+  .brand-logo { display: block; width: 100%; height: 100%; object-fit: contain; background: #fff; border-radius: 16px; padding: 5px; box-shadow: 0 0 0 1px rgba(255,255,255,.35); }
+  .mast-title > div:has(.brand-logo), .top > div:first-child:has(.brand-logo) { display: grid; grid-template-columns: auto minmax(0,1fr); column-gap: 16px; align-items: center; }
+  .mast-title [data-brand-logo], .top [data-brand-logo] { grid-row: 1 / span 3; width: clamp(56px, 12vw, 84px); aspect-ratio: 1; }
+  .mast-title > div:has(.brand-logo) > :not([data-brand-logo]), .top > div:first-child:has(.brand-logo) > :not([data-brand-logo]) { grid-column: 2; }
+
+  /* Admin picker */
+  .brand-panel { display: grid; gap: 18px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line, #d9d7c9); }
+  .brand-panel h3 { margin: 0 0 6px; font-size: 17px; }
+  .logo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+  #logo-preview { width: 84px; height: 84px; border-radius: 18px; border: 1px dashed var(--line, #d9d7c9); display: grid; place-items: center; color: var(--sub, #59685e); font-size: 12px; text-align: center; background: #fff; overflow: hidden; }
+  #logo-preview .brand-logo { box-shadow: none; }
+  .file-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; min-height: 44px; }
+  .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .theme-card { position: relative; display: grid; gap: 8px; padding: 10px; border: 2px solid var(--line, #d9d7c9); border-radius: 14px; background: #fff; cursor: pointer; font-size: 14px; font-weight: 600; }
+  .theme-card input { position: absolute; opacity: 0; pointer-events: none; }
+  .theme-card:has(input:checked) { border-color: var(--ink, #243e36); box-shadow: 0 0 0 2px var(--butter, #f4d78b); }
+  .theme-card:has(input:focus-visible) { outline: 3px solid #ae5a17; outline-offset: 2px; }
+  .swatch { display: grid; grid-template-columns: 2fr 1fr 1fr; height: 38px; border-radius: 9px; overflow: hidden; border: 1px solid rgba(0,0,0,.08); }
+  .brand-msg { margin: 0; font-weight: 600; min-height: 1.4em; }
+}
+@media print { .print-card [data-brand-logo] { display: block; width: 30mm; height: 30mm; margin: 0 auto 4mm; } .print-card .brand-logo { box-shadow: none; padding: 0; } }
+@media screen { .print-card [data-brand-logo] { width: 72px; height: 72px; margin: 0 auto 8px; } }
+@media screen { .login-card [data-brand-logo] { width: 72px; height: 72px; margin-bottom: 14px; } }
+@media screen and (max-width:700px) { .intro { flex-wrap: wrap; } .intro > div:last-child, .intro > button { max-width: 100%; } #soundType { max-width: 100%; min-width: 0; } #sound, #soundType { margin-left: 0 !important; margin-top: 8px; } }
