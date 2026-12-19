@@ -6,32 +6,29 @@ const labels={new:'ใหม่',preparing:'กำลังทำ',ready:'พร
 let orders=[], filter='all', busy=false;
 async function api(action, data){const opt=data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},body:JSON.stringify(data)};const r=await fetch('api.php?action='+encodeURIComponent(action),{credentials:'same-origin',cache:'no-store',...opt});const j=await r.json();if(r.status===401){location.href='login.html';throw Error('กรุณาเข้าสู่ระบบ')}if(!r.ok||j.success===false)throw Error(j.error||j.message||'ไม่สามารถดำเนินการได้');return j.data??j}
 const when=t=>{if(!t)return'';const d=new Date(String(t).replace(' ','T'));return isNaN(d)?t:d.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})+' น.'};
-let seenO=null,seenC=null;let actx=null;
-function soundOn(){return actx&&actx.state==='running'}
-function unlock(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume().then(()=>{syncBtn();localStorage.setItem('qrSound','1');if(!unlock.done){unlock.done=Date.now();beep(null,true)}})}catch(_){}}
-function syncBtn(){const b=document.querySelector('#sound');if(!b)return;b.textContent=soundOn()?'🔔 เสียงเปิดอยู่ (กดทดสอบ)':'🔕 กดเพื่อเปิดเสียงแจ้งเตือน';b.classList.toggle('button',!soundOn());b.classList.toggle('ghost',soundOn())}
-const SOUNDS={
- chime:{name:'🔔 กริ่ง 3 จังหวะ',notes:[[880,0,.22],[1175,.25,.22],[880,.5,.22]],type:'sine'},
- ding:{name:'🛎️ กระดิ่งเคาน์เตอร์',notes:[[1568,0,.9],[2093,0,.6]],type:'sine',decay:true},
- marimba:{name:'🎵 มาริมบา',notes:[[523,0,.18],[659,.15,.18],[784,.3,.18],[1047,.45,.35]],type:'triangle'},
- alarm:{name:'🚨 สัญญาณเร่งด่วน (ดัง)',notes:[[988,0,.15],[740,.17,.15],[988,.34,.15],[740,.51,.15],[988,.68,.15],[740,.85,.15]],type:'square',vol:.25},
- pop:{name:'💧 ป๊อปเบาๆ',notes:[[600,0,.08],[900,.12,.1]],type:'sine',slide:true}
+let seenO=null,seenC=null;const SOUNDS={
+ phone:{name:'🔔 กระดิ่งมือเรียกพนักงาน (ดังจนกว่าจะกดรับ)',ring:true},
+ chime:{name:'🎶 กริ่ง 3 จังหวะ'},
+ ding:{name:'🛎️ กระดิ่งเคาน์เตอร์'},
+ marimba:{name:'🎵 มาริมบา'},
+ alarm:{name:'🚨 สัญญาณเร่งด่วน (ดัง)'},
+ pop:{name:'💧 ป๊อปเบาๆ'}
 };
-SOUNDS.phone={name:'🔔 กระดิ่งมือเรียกพนักงาน (ดังจนกว่าจะกดรับ)',ring:true};
-let ringTimer=null,ringUntil=0;
-function bellStrike(t,f,v){const parts=[[1,1],[2.32,.6],[4.25,.35],[6.63,.2],[9.38,.1]];const g=actx.createGain();g.connect(actx.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+.9);
- parts.forEach(([r,a])=>{const o=actx.createOscillator(),pg=actx.createGain();o.type='sine';o.frequency.value=f*r;pg.gain.value=a;o.connect(pg);pg.connect(g);o.start(t);o.stop(t+.95)})}
-function ringBurst(t0){// hand bell being shaken: ~11 strikes/sec, alternating clapper sides, 2 shakes per cycle
- [0,2.0].forEach(s=>{for(let k=0;k<16;k++){const t=t0+s+k*.09+(Math.random()*.012);bellStrike(t,k%2?1980:2010,(.12+Math.random()*.06)*(k<2?.7:1))}});
- if(navigator.vibrate)navigator.vibrate([1400,600,1400])}
-function startRing(){if(!soundOn())return;stopRing(true);ringUntil=Date.now()+45000;showRingBar(true);const loop=()=>{if(Date.now()>ringUntil)return stopRing();ringBurst(actx.currentTime+.05);ringTimer=setTimeout(loop,5000)};loop()}
-function stopRing(keepBar){clearTimeout(ringTimer);ringTimer=null;if(!keepBar)showRingBar(false)}
-function showRingBar(on){let bar=document.querySelector('#ringbar');if(!bar){bar=document.createElement('div');bar.id='ringbar';bar.textContent='🔔 มีออเดอร์ใหม่ / ลูกค้าเรียก — แตะที่นี่เพื่อรับ';bar.style.cssText='position:fixed;left:0;right:0;top:0;z-index:999;background:#d92d20;color:#fff;font-weight:700;text-align:center;padding:14px;font-size:1.1rem;cursor:pointer;animation:qrpulse 1s infinite';const css=document.createElement('style');css.textContent='@keyframes qrpulse{50%{opacity:.6}}';document.head.append(css);bar.onclick=()=>stopRing();document.body.append(bar)}bar.style.display=on?'block':'none'}
-let soundKey=localStorage.getItem('qrSoundType')||'phone'; if(!SOUNDS[soundKey])soundKey='chime';
-function beep(key,preview){if(!soundOn())return;if(SOUNDS[key||soundKey].ring){if(preview){ringBurst(actx.currentTime+.05);return}return startRing()}const s=SOUNDS[key||soundKey],t=actx.currentTime,v=s.vol||.5;s.notes.forEach(([f,d,len])=>{const o=actx.createOscillator(),g=actx.createGain();o.type=s.type;o.frequency.setValueAtTime(f,t+d);if(s.slide)o.frequency.exponentialRampToValueAtTime(f*1.6,t+d+len);o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(v,t+d+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d+(s.decay?len:len*.95));o.start(t+d);o.stop(t+d+len+.02)});if(navigator.vibrate)navigator.vibrate(key==='alarm'||soundKey==='alarm'&&!key?[300,100,300,100,300]:[200,100,200])}
-(()=>{const b=document.createElement('button');b.id='sound';b.type='button';const ref=document.querySelector('#refresh');ref.insertAdjacentElement('afterend',b);b.style.marginLeft='8px';const sel=document.createElement('select');sel.id='soundType';sel.title='เลือกเสียงแจ้งเตือน';sel.style.marginLeft='8px';sel.style.padding='.45em';sel.style.borderRadius='10px';sel.innerHTML=Object.entries(SOUNDS).map(([k,v])=>`<option value="${k}" ${k===soundKey?'selected':''}>${v.name}</option>`).join('');sel.onchange=()=>{soundKey=sel.value;localStorage.setItem('qrSoundType',soundKey);if(!soundOn())unlock();setTimeout(()=>beep(null,true),150)};b.insertAdjacentElement('afterend',sel);b.onclick=()=>{if(soundOn()&&unlock.done){if(Date.now()-unlock.done>800)beep(null,true)}else unlock()};syncBtn();
- document.addEventListener('pointerdown',()=>{if(!soundOn())unlock()},{once:true});
- if(localStorage.getItem('qrSound'))document.addEventListener('keydown',()=>{if(!soundOn())unlock()},{once:true});})();
+let soundKey=localStorage.getItem('qrSoundType')||'phone'; if(!SOUNDS[soundKey])soundKey='phone';
+const player=new Audio(); player.preload='auto'; let unlocked=false, ringStop=null;
+const srcOf=k=>'sounds/'+k+'.mp3?v=1';
+function soundOn(){return unlocked}
+function play(k,loop){player.pause();player.loop=!!loop;player.src=srcOf(k);player.currentTime=0;return player.play()}
+function unlock(){play(soundKey,false).then(()=>{unlocked=true;unlock.done=Date.now();localStorage.setItem('qrSound','1');syncBtn()}).catch(e=>{say('เบราว์เซอร์ไม่อนุญาตให้เล่นเสียง: '+e.message)})}
+function syncBtn(){const b=document.querySelector('#sound');if(!b)return;b.textContent=soundOn()?'🔔 เสียงเปิดอยู่ (กดทดสอบ)':'🔕 กดเพื่อเปิดเสียงแจ้งเตือน';b.classList.toggle('button',!soundOn());b.classList.toggle('ghost',soundOn())}
+function say(m){const a=document.querySelector('#alert');if(a)a.textContent=m}
+function beep(key,preview){if(!soundOn())return;const k=key||soundKey;if(SOUNDS[k].ring&&!preview)return startRing();stopRing();play(k,false).catch(()=>{});if(navigator.vibrate)navigator.vibrate([200,100,200])}
+function startRing(){stopRing();showRingBar(true);play(soundKey,true).catch(()=>{});if(navigator.vibrate)navigator.vibrate([1400,600,1400]);ringStop=setTimeout(stopRing,45000)}
+function stopRing(){clearTimeout(ringStop);ringStop=null;if(player.loop){player.pause();player.loop=false}showRingBar(false)}
+function showRingBar(on){let bar=document.querySelector('#ringbar');if(!bar){if(!on)return;bar=document.createElement('div');bar.id='ringbar';bar.textContent='🔔 มีออเดอร์ใหม่ / ลูกค้าเรียก — แตะที่นี่เพื่อรับ';bar.style.cssText='position:fixed;left:0;right:0;top:0;z-index:999;background:#d92d20;color:#fff;font-weight:700;text-align:center;padding:14px;font-size:1.1rem;cursor:pointer;animation:qrpulse 1s infinite';const css=document.createElement('style');css.textContent='@keyframes qrpulse{50%{opacity:.6}}';document.head.append(css);bar.onclick=()=>stopRing();document.body.append(bar)}bar.style.display=on?'block':'none'}
+(()=>{const b=document.createElement('button');b.id='sound';b.type='button';const ref=document.querySelector('#refresh');ref.insertAdjacentElement('afterend',b);b.style.marginLeft='8px';const sel=document.createElement('select');sel.id='soundType';sel.title='เลือกเสียงแจ้งเตือน';sel.style.marginLeft='8px';sel.style.padding='.45em';sel.style.borderRadius='10px';sel.innerHTML=Object.entries(SOUNDS).map(([k,v])=>`<option value="${k}" ${k===soundKey?'selected':''}>${v.name}</option>`).join('');sel.onchange=()=>{soundKey=sel.value;localStorage.setItem('qrSoundType',soundKey);if(!soundOn())unlock();else beep(null,true)};b.insertAdjacentElement('afterend',sel);b.onclick=()=>{if(soundOn()){if(Date.now()-unlock.done>800)beep(null,true)}else unlock()};syncBtn();
+ 
+ })();
 function notify(d){const o=Math.max(0,...orders.map(x=>+x.id)),c=Math.max(0,...(d.calls||[]).map(x=>+x.id));if(seenO!==null&&(o>seenO||c>seenC)){beep();const t=document.title.replace(/^🔔 /,'');document.title='🔔 '+t;setTimeout(()=>document.title=t,8000)}seenO=o;seenC=c}
 function alert(msg){$('#alert').textContent=msg||''}
 function draw(){let q=$('#search').value.trim().toLowerCase();let shown=orders.filter(o=>(filter==='all'||o.status===filter)&&(!q||String(o.id).toLowerCase().includes(q)||String(o.table_number??o.table_id??'').toLowerCase().includes(q)));$('#stats').innerHTML=[['ทั้งหมด',orders.length],['ใหม่',orders.filter(o=>o.status==='new').length],['กำลังทำ',orders.filter(o=>o.status==='preparing').length],['พร้อมเสิร์ฟ',orders.filter(o=>o.status==='ready').length]].map(([k,v])=>`<div class="stat"><strong>${v}</strong><span>${k}</span></div>`).join('');$('#orders').innerHTML=shown.length?shown.map(o=>{const items=Array.isArray(o.items)?o.items:[];return `<article class="order"><div class="order-head"><div><span class="eyebrow">ORDER #${esc(o.id)}</span><h3>โต๊ะ ${esc(o.table_number??o.table_id??'—')}</h3><small>${esc(when(o.created_at))}</small></div><span class="badge ${esc(o.status)}">${labels[o.status]||esc(o.status)}</span></div><ul>${items.map(i=>`<li><span>${esc(i.quantity)} × ${esc(i.name??i.product_name??i.menu_name??'รายการอาหาร')}${i.options_text?`<small class="opt"> · ${esc(i.options_text)}</small>`:''}${i.note?`<small class="opt"> · 📝 ${esc(i.note)}</small>`:''}</span><span>${money((Number(i.price)||0)*(Number(i.quantity)||0))}</span></li>`).join('')}</ul>${o.note?`<p class="note">หมายเหตุ: ${esc(o.note)}</p>`:''}<div class="order-foot"><strong>${money(o.total_amount??o.total)}</strong><div class="actions">${({new:'preparing',preparing:'ready',ready:'served'})[o.status]?`<button class="button" data-id="${esc(o.id)}" data-status="${({new:'preparing',preparing:'ready',ready:'served'})[o.status]}">${({new:'เริ่มทำ',preparing:'พร้อมเสิร์ฟ',ready:'เสิร์ฟแล้ว'})[o.status]} →</button>`:''}${['new','preparing','ready'].includes(o.status)?`<button class="ghost" data-id="${esc(o.id)}" data-status="cancelled">ยกเลิก</button>`:''}</div></div></article>`}).join(''):'<div class="empty">ยังไม่มีออเดอร์ในหมวดนี้</div>'}
