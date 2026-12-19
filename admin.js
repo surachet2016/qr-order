@@ -61,10 +61,33 @@ function menuFields(m) {
   <label>รูปภาพ JPG/PNG/WebP ≤ 2MB<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label></div>
   <label class="check"><input name="recommended" type="checkbox" ${+m?.recommended ? 'checked' : ''}> เมนูแนะนำ</label>
   <label class="check"><input name="sold_out" type="checkbox" ${+m?.sold_out ? 'checked' : ''}> ของหมด (ลูกค้าสั่งไม่ได้)</label>
-  <label>ตัวเลือกเสริม (JSON — ขั้นสูง)<textarea name="options" rows="4" spellcheck="false">${esc(m?.options || '[]')}</textarea>
-  <small>เช่น [{"id":"size","name":"ขนาด","required":false,"choices":[{"id":"l","name":"พิเศษ","price":10}]}]</small></label>`;
+  <div class="opt-editor"><div class="section-head"><strong>ตัวเลือกที่ลูกค้าเลือกได้ (เช่น ขนาด ความหวาน)</strong><button type="button" class="ghost" data-opt="add-group">+ เพิ่มกลุ่มตัวเลือก</button></div>
+  <small class="small">ราคาในตัวเลือก = <b>ราคาที่บวกเพิ่ม</b>จากราคาเมนู เช่น ราคาเมนู 40 + พิเศษ 10 = ลูกค้าจ่าย 50 บาท</small>
+  <div id="opt-groups"></div></div>`;
 }
 
+
+let optGroups=[];
+const slug=()=>Math.random().toString(36).slice(2,8);
+function parseOpts(s){try{const a=JSON.parse(s||'[]');return Array.isArray(a)?a:[]}catch(_){return[]}}
+function drawOpts(){const box=$('#opt-groups');if(!box)return;box.innerHTML=optGroups.map((g,gi)=>`<div class="opt-group">
+ <div class="two"><label>ชื่อกลุ่ม<input data-g="${gi}" data-f="name" maxlength="40" value="${esc(g.name)}" placeholder="เช่น ขนาด" required></label>
+ <div class="opt-flags"><label class="check"><input type="checkbox" data-g="${gi}" data-f="required" ${g.required?'checked':''}> ลูกค้าต้องเลือก</label>
+ <label class="check"><input type="checkbox" data-g="${gi}" data-f="multiple" ${g.multiple?'checked':''}> เลือกได้หลายข้อ</label>
+ <button type="button" class="link danger-text" data-opt="del-group" data-g="${gi}">ลบกลุ่ม</button></div></div>
+ ${(g.choices||[]).map((c,ci)=>`<div class="opt-row"><input data-g="${gi}" data-c="${ci}" data-f="name" maxlength="40" value="${esc(c.name)}" placeholder="เช่น ธรรมดา" required>
+ <label class="plus">+<input type="number" min="0" max="5000" step="1" data-g="${gi}" data-c="${ci}" data-f="price" value="${+c.price||0}"> บาท</label>
+ <button type="button" class="link danger-text" data-opt="del-choice" data-g="${gi}" data-c="${ci}" aria-label="ลบ">✕</button></div>`).join('')}
+ <button type="button" class="link" data-opt="add-choice" data-g="${gi}">+ เพิ่มตัวเลือก</button></div>`).join('')||'<p class="small">ยังไม่มีตัวเลือก — ลูกค้าสั่งได้ในราคาเมนูอย่างเดียว</p>'}
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.g===undefined||!$('#opt-groups')?.contains(t))return;const g=optGroups[+t.dataset.g];const tgt=t.dataset.c!==undefined?g.choices[+t.dataset.c]:g;tgt[t.dataset.f]=t.type==='checkbox'?t.checked:t.type==='number'?Math.max(0,parseInt(t.value||'0',10)||0):t.value});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-opt]');if(!b)return;const gi=+b.dataset.g;
+ if(b.dataset.opt==='add-group')optGroups.push({id:slug(),name:'',required:false,choices:[{id:slug(),name:'',price:0}]});
+ if(b.dataset.opt==='del-group')optGroups.splice(gi,1);
+ if(b.dataset.opt==='add-choice')optGroups[gi].choices.push({id:slug(),name:'',price:0});
+ if(b.dataset.opt==='del-choice'){optGroups[gi].choices.splice(+b.dataset.c,1)}
+ drawOpts()});
+function collectOpts(){const out=optGroups.map(g=>({id:g.id||slug(),name:String(g.name||'').trim(),required:!!g.required,multiple:!!g.multiple,choices:(g.choices||[]).map(c=>({id:c.id||slug(),name:String(c.name||'').trim(),price:Math.max(0,parseInt(c.price,10)||0)})).filter(c=>c.name)})).filter(g=>g.name);
+ for(const g of out)if(!g.choices.length)throw Error('กลุ่ม "'+g.name+'" ต้องมีตัวเลือกอย่างน้อย 1 ข้อ');return JSON.stringify(out)}
 function openEditor(kind, obj) {
   editing = {kind, id: obj?.id};
   const what = {menu:'เมนู', table:'โต๊ะ', cat:'หมวด'}[kind];
@@ -72,6 +95,7 @@ function openEditor(kind, obj) {
   $('#fields').innerHTML = kind === 'menu' ? menuFields(obj)
     : kind === 'table' ? `<label>ชื่อ/หมายเลขโต๊ะ<input name="number" required maxlength="30" value="${esc(obj?.number)}"></label>`
     : `<label>ชื่อหมวด<input name="name" required maxlength="60" value="${esc(obj?.name)}"></label>`;
+  if (kind === 'menu') { optGroups = parseOpts(obj?.options); drawOpts(); }
   $('#editor').showModal(); $('#fields input').focus();
 }
 
@@ -90,8 +114,7 @@ $('#edit-form').onsubmit = async e => {
   try {
     let data;
     if (k === 'menu') {
-      const opts = String(f.get('options') || '[]').trim() || '[]';
-      try { if (!Array.isArray(JSON.parse(opts))) throw 0; } catch (_) { throw Error('ตัวเลือกเสริมต้องเป็น JSON array'); }
+      const opts = collectOpts();
       data = {name:String(f.get('name')).trim(), price:parseInt(f.get('price'), 10), category_id:+f.get('category_id'),
         description:String(f.get('description')).trim(), emoji:String(f.get('emoji')).trim(),
         recommended:f.has('recommended') ? 1 : 0, sold_out:f.has('sold_out') ? 1 : 0, options:opts};
