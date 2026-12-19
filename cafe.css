@@ -1,0 +1,72 @@
+/* Nara Café: paper menu, bottle-green ink, tamarind accents. */
+@media screen {
+:root { --paper:#faf7ef; --ink:#243e36; --sub:#59685e; --line:#d9d7c9; --spice:#a44729; --butter:#f4d78b; background:var(--paper); color:var(--ink); font-family:'Noto Sans Thai','Thonburi','Leelawadee UI',system-ui,sans-serif; }
+:focus-visible { outline:3px solid #ae5a17 !important; outline-offset:2px; }
+button, .bill-link, .top nav a { min-height:44px; }
+button:disabled { cursor:not-allowed; }
+.wordmark,.folio,.eyebrow { font-family:ui-monospace,monospace; }
+.wordmark { display:inline-flex; align-items:center; gap:.55em; font-weight:700; letter-spacing:.13em; }
+.wordmark b { font:1.8rem/1 Georgia,serif; color:var(--spice); }
+.folio,.eyebrow { color:var(--spice); font-size:11px; line-height:1.5; letter-spacing:.13em; font-weight:700; }
+.folio { margin:0 0 5px; }
+.menu-mast,.top { padding:0 max(20px,calc((100vw - 1140px)/2)); background:var(--ink); color:#fffaf0; }
+.mast-line,.mast-title { display:flex; align-items:center; justify-content:space-between; gap:18px; }
+.mast-line { min-height:55px; border-bottom:1px solid #ffffff38; }
+.menu-mast .wordmark b,.menu-mast .folio { color:var(--butter); }
+.bill-link { display:inline-flex; align-items:center; color:#fff; text-underline-offset:.3em; font-size:14px; }
+.mast-title { padding:clamp(20px,3vw,42px) 0; flex-wrap:wrap; }
+.mast-title h1 { font:700 clamp(1.65rem,4vw,3.2rem)/1.25 'Thonburi','Noto Sans Thai',sans-serif; margin:4px 0; overflow-wrap:anywhere; }
+#hero-banner { color:#e0e6d9; margin:0; }
+.table-stamp { border:1px solid #f4d78b; color:var(--butter); padding:5px 12px; font-size:14px; border-radius:4px; }
+.dining-room { max-width:1180px; padding:26px 20px 110px; }
+.section-heading { align-items:center; border-bottom:2px solid var(--ink); padding-bottom:11px; margin-bottom:12px; }
+.section-heading h2,.intro h2 { font-size:clamp(22px,3vw,30px); }
+.item-count,.muted,.empty,.bill-row small,.cart-line small,.description,.intro p,.stat span,.row small,.order small { color:var(--sub); }
+.categories { gap:7px; padding:4px 3px 14px; }
+.chip { font-size:14px; }
+.menu-grid { grid-template-columns:1fr; gap:0; border-top:1px solid var(--line); }
+.menu-card { display:flex; align-items:center; gap:14px; background:transparent; border:0; border-bottom:1px solid var(--line); border-radius:0; box-shadow:none; padding:12px 0; }
+.menu-card .photo { width:clamp(70px,18vw,92px); aspect-ratio:1; height:auto; flex:none; border-radius:12px; background:#e7ebdc; font-size:36px; }
+.card-info { flex:1; min-width:0; padding:0; }
+.card-info h3 { font-size:17px; margin:0; overflow-wrap:anywhere; }
+.card-bottom { gap:8px; }
+.pick { display:inline-block; color:var(--spice); font-size:12px; font-weight:700; }
+.description { min-height:0; font-size:13px; margin:4px 0; }
+.price,.bill-total,.stat strong { font-variant-numeric:tabular-nums; }
+.add-button,.close-button,.icon-button,.quantity button { min-width:44px; height:44px; border-radius:50%; }
+.add-button { background:var(--ink); color:#fff; }
+.add-button:hover:not(:disabled),.primary-button:hover,.cart-bar button:hover { background:#33594b; }
+.table-side { min-width:0; }
+.orders-section { background:#fffdfa; padding:18px; border:1px solid var(--line); border-bottom:3px double var(--line); }
+.bill-card { border:0; border-radius:0; padding:0; background:none; }
+.bill-card>.muted { font-size:14px; padding:16px 0; }
+.help-card { flex-wrap:wrap; background:#edece0; margin-top:10px; border-radius:4px; }
+.outline-button { font-size:14px; }
+.notice { grid-column:1/-1; margin:0 0 16px; }
+.sheet-header h2 { overflow-wrap:anywhere; }
+.note,input,select { font-size:16px; }
+.cart-bar button { max-width:680px; background:var(--ink); }
+.top { padding-top:20px; padding-bottom:20px; border-bottom:4px solid var(--butter); }
+.top nav a { display:inline-flex; align-items:center; }
+.top nav .active { background:var(--butter); color:var(--ink); }
+.top .ghost:hover { color:var(--ink); }
+.panel,.stat,.order { border-color:var(--line); border-radius:10px; box-shadow:none; }
+.stat { border-top:2px solid var(--ink); }
+.button { color:white; background:var(--ink); border-color:var(--ink); }
+.button:hover { background:#33594b; }
+.orders { grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr)); }
+#settings label,#settings input { display:block; width:100%; min-width:0; }
+#settings input { margin-top:5px; }
+.admin-grid { margin-top:20px; }
+.login-card { width:min(440px,calc(100% - 32px)); margin:clamp(32px,12vh,140px) auto; padding:clamp(22px,4vw,38px); background:#fffdfa; border:1px solid var(--line); border-top:5px solid var(--ink); border-radius:6px; }
+.login-card .folio { margin-top:34px; }
+.login-card h1 { font-size:28px; margin:0; }
+.login-card form { margin-top:24px; }
+.login-card input,.login-card button { display:block; width:100%; margin:7px 0 16px; }
+.login-card #error { color:#a23c28; }
+}
+@media screen and (min-width:720px) { .menu-grid { grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:22px; } }
+@media screen and (min-width:980px) { .dining-room { display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,300px); gap:0 36px; align-items:start; } .table-side { position:sticky; top:20px; } .orders-section { margin:0; } }
+@media screen and (max-width:550px) { .two { grid-template-columns:1fr; } .section-head { align-items:flex-start; flex-wrap:wrap; } .section-head .row-actions { justify-content:flex-start; } .mast-title { gap:10px; } .table-stamp { font-size:13px; } }
+
+.link-btn{background:none;border:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer}
