@@ -97,7 +97,7 @@ const DELIVERY = !token && new URLSearchParams(location.search).has('delivery');
       state.orders = data.orders || [];
       state.session = data.session || {};
       $('shop-name').textContent = typeof data.shop === 'string' ? data.shop : label(data.shop || {}) || 'ร้านตัวอย่าง นราคาเฟ่'; { const nm = $('shop-name').textContent.trim(); const lg = document.getElementById('shop-logo'); if (lg && nm) lg.textContent = [...nm.replace(/^ร้าน(ตัวอย่าง)?\s*/,'')][0] || '🍽'; const bn = document.getElementById('shop-banner'); if (bn && data.shop && data.shop.banner) bn.textContent = data.shop.banner; document.title = nm + ' · สั่งอาหาร'; }
-      if (DELIVERY) { state.customer = data.customer; state.quote = data.quote; state.delivery = data.delivery; state.gcid = data.google_client_id; renderAccount(); if (initial) renderMenu(); renderDeliveryOrders(); notice(data.delivery && data.delivery.enabled ? '' : 'ร้านปิดรับออเดอร์ส่งถึงบ้านชั่วคราว'); return; }
+      if (DELIVERY) { state.customer = data.customer; state.quote = data.quote; state.delivery = data.delivery; state.gcid = data.google_client_id; renderAccount(); if (initial) { renderMenu(); restorePendingLogin(); } renderDeliveryOrders(); notice(data.delivery && data.delivery.enabled ? '' : 'ร้านปิดรับออเดอร์ส่งถึงบ้านชั่วคราว'); return; }
       const table = data.table;
       $('table-name').textContent = `โต๊ะ ${typeof table === 'object' ? (table.name || table.number || table.label || table.id || '') : (table || '')}`;
       if (initial) renderMenu();
@@ -172,15 +172,24 @@ const DELIVERY = !token && new URLSearchParams(location.search).has('delivery');
       <div style="display:flex;justify-content:space-between"><b>รวม (ชำระปลายทาง)</b><b>${money(o.total)}</b></div></div>`).join('') : '<p class="muted">ยังไม่มีออเดอร์</p>';
   }
   function loadScript(src) { return new Promise((ok, bad) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(Error('โหลดไม่สำเร็จ')); document.head.append(s); }); }
+  function restorePendingLogin() {
+    const saved = sessionStorage.getItem('qrPendingCart'), done = sessionStorage.getItem('qrLoginDone');
+    if (saved === null && !done) return;
+    sessionStorage.removeItem('qrPendingCart'); sessionStorage.removeItem('qrLoginDone');
+    try { for (const r of JSON.parse(saved || '[]')) { const item = state.items.find(i => idOf(i) === String(r.id)); if (item) state.cart.push({ item, quantity: Number(r.quantity) || 1, options: Array.isArray(r.options) ? r.options : [], note: String(r.note || ''), unitPrice: Number(r.unitPrice) || price(item) }); } } catch (_) {}
+    renderCartBar();
+    if (done && state.customer) { toast('เข้าสู่ระบบแล้ว'); setTimeout(() => { if (state.customer.lat == null) showAddress(); else if (state.cart.length) showCart(); }, 0); }
+  }
   async function showLogin() {
     if (!state.gcid) { openSheet('เข้าสู่ระบบ', '<p>ร้านยังไม่พร้อมรับออเดอร์ส่งถึงบ้าน (ระบบ Google Login ยังไม่ได้ตั้งค่า)</p>', ''); return; }
     openSheet('เข้าสู่ระบบเพื่อสั่งส่งถึงบ้าน', `<p>ใช้บัญชี Google เพื่อยืนยันตัวตน ร้านจะได้รับ <b>ชื่อ อีเมล</b> และข้อมูลที่คุณกรอก (<b>ชื่อผู้รับ เบอร์โทร ที่อยู่ และตำแหน่งบนแผนที่</b>) เพื่อใช้ <b>จัดส่งอาหารและติดต่อเรื่องออเดอร์เท่านั้น</b> ไม่เปิดเผยแก่ผู้อื่น และคุณลบข้อมูลของคุณได้ทุกเมื่อ</p><div id="gbtn" style="display:flex;justify-content:center;margin:16px 0"></div><p class="muted" style="font-size:.85rem">การเข้าสู่ระบบถือว่ายินยอมให้ร้านใช้ข้อมูลตามวัตถุประสงค์ข้างต้น</p>`, '');
     try {
       await loadScript('https://accounts.google.com/gsi/client');
-      google.accounts.id.initialize({ client_id: state.gcid, callback: async r => {
-        try { const j = await request('dlogin', { credential: r.credential }); state.customer = j.customer; closeSheet(); toast('เข้าสู่ระบบแล้ว'); await load(); if (state.customer.lat == null) showAddress(); else if (state.cart.length) showCart(); }
-        catch (e) { toast(e.message); }
-      } });
+      // Redirect mode: mobile browsers open the popup flow in a new tab, where Google answers 400.
+      const nonce = Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(16).padStart(2, '0')).join('');
+      sessionStorage.setItem('qrGsiNonce', nonce); sessionStorage.setItem('qrGsiShop', SHOP);
+      sessionStorage.setItem('qrPendingCart', JSON.stringify(state.cart.map(r => ({ id: idOf(r.item), quantity: r.quantity, options: r.options, note: r.note, unitPrice: r.unitPrice }))));
+      google.accounts.id.initialize({ client_id: state.gcid, ux_mode: 'redirect', login_uri: new URL('glogin.php', location.href).href, nonce });
       google.accounts.id.renderButton($('gbtn'), { theme: 'filled_blue', size: 'large', text: 'signin_with', shape: 'pill', locale: 'th' });
     } catch (e) { $('gbtn').textContent = 'โหลดปุ่ม Google ไม่สำเร็จ กรุณาลองใหม่'; }
   }
