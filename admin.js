@@ -49,6 +49,20 @@ $('#logo-remove').onclick = async () => {
   catch (err) { note('#logo-msg', err.message); }
 };
 
+// --- Platform service fee (read-only for the owner) ---
+const TMB = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const monthTh = m => { const [y, n] = String(m).split('-'); return `${TMB[+n - 1]} ${+y + 543}`; };
+const baht = n => '฿' + (Number(n) || 0).toLocaleString('th-TH', {maximumFractionDigits: 2});
+async function loadBilling() {
+  try {
+    const b = await api('billing'), due = b.months.filter(m => m.status === 'due');
+    $('#billing-body').innerHTML = `<div class="bill-grid"><div class="bill-box"><span>เดือนนี้ (${esc(monthTh(b.month))}) · กำลังนับ</span><strong>${baht(b.current.amount)}</strong><span>${b.current.orders} ออเดอร์ × ${baht(b.rate)}</span></div>`
+      + (b.due ? `<div class="bill-box due"><span>ค้างชำระ</span><strong>${baht(b.due)}</strong><span>${b.due_months} เดือน</span></div>` : `<div class="bill-box ok"><span>ค้างชำระ</span><strong>฿0</strong><span>ไม่มียอดค้าง ✓</span></div>`) + '</div>'
+      + (due.length ? `<ul>${due.map(m => `<li>${esc(monthTh(m.month))}: ${m.orders} ออเดอร์ · ${baht(m.amount)}</li>`).join('')}</ul>` : '')
+      + `<p>คิดออเดอร์ละ ${baht(b.rate)} ทุกออเดอร์ที่ไม่ถูกยกเลิก (ทั้งโต๊ะและส่งถึงบ้าน) สรุปยอดรายเดือน ชำระกับผู้ดูแลระบบ</p>`;
+  } catch (e) { $('#billing-body').textContent = 'โหลดค่าบริการไม่สำเร็จ: ' + e.message; }
+}
+
 async function load() {
   try {
     const [m, t] = await Promise.all([api('menu'), api('tables')]);
@@ -250,5 +264,5 @@ $('#close').onclick = $('#cancel').onclick = () => $('#editor').close();
 $('#qr-close').onclick = () => $('#qr-dialog').close();
 $('#print').onclick = () => window.print();
 $('#logout').onclick = async () => { try { await api('logout', {}); } finally { location.href = withShop('login.html'); } };
-api('me').then(m=>{if(m.role!=='owner'){location.href=withShop('staff.html');return}setBrand(m.brand);load()}).catch(e=>say(e.message));
+api('me').then(m=>{if(m.role!=='owner'){location.href=withShop('staff.html');return}setBrand(m.brand);load();loadBilling()}).catch(e=>say(e.message));
 })();

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ผู้ดูแลระบบสูงสุด · QR Order Platform</title>
+<link rel="stylesheet" href="app.css">
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:12px 0}
+.stat.fee{background:#fff7ed;border-color:#fed7aa}
+.bill-t{width:100%;border-collapse:collapse;font-size:.95rem}.bill-t th,.bill-t td{padding:9px 6px;border-bottom:1px solid #eaecf0;text-align:right}.bill-t th:first-child,.bill-t td:first-child{text-align:left}.bill-t td:last-child{white-space:nowrap}
+.fee-note{color:#93370d;font-weight:600}
+.shop{display:grid;grid-template-columns:1.6fr 1fr 1fr auto;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid #e6e8ee}
+@media(max-width:900px){.shop{grid-template-columns:1fr}}
+.shop small{display:block;color:#667085}
+.badge{display:inline-block;border-radius:20px;padding:1px 10px;font-size:.8rem;font-weight:700}
+.b-on{background:#dcfae6;color:#067647}.b-off{background:#fee4e2;color:#b42318}.b-warn{background:#fef0c7;color:#93370d}
+.acts{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.acts button{font-size:.85rem;padding:.35em .7em}
+.pw{font:600 1.3rem ui-monospace,Menlo,monospace;background:#f2f4f7;border-radius:8px;padding:6px 10px;display:inline-block;letter-spacing:1px}
+#login-box{max-width:380px;margin:12vh auto}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+dialog{max-width:560px;width:94vw}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.toolbar input,.toolbar select{padding:.5em;border-radius:10px;border:1px solid #d0d5dd}
+</style></head>
+<body>
+<section id="login-box" class="panel" hidden>
+  <span class="eyebrow">QR ORDER · PLATFORM</span><h2>ผู้ดูแลระบบสูงสุด</h2>
+  <form id="login"><label>รหัสผ่าน<input id="pw" type="password" required autocomplete="current-password"></label>
+  <button class="button" style="margin-top:10px">เข้าสู่ระบบ</button><p id="login-err" class="danger-text"></p></form>
+</section>
+
+<div id="app" hidden>
+<header class="top"><div><span class="eyebrow">QR ORDER · PLATFORM</span><h1>ผู้ดูแลระบบสูงสุด</h1><p>ควบคุมทุกร้านที่ใช้ระบบสั่งอาหารผ่าน QR</p></div>
+<nav><button id="logout" class="ghost">ออกจากระบบ</button></nav></header>
+<main>
+  <div id="alert" role="status" aria-live="polite"></div>
+  <div class="kpis" id="kpis"></div>
+  <section class="panel"><div class="section-head"><div><span class="eyebrow">SETTINGS</span><h2>Google Login (สำหรับลูกค้าสั่งส่งถึงบ้าน)</h2></div></div>
+    <form id="cfg" class="toolbar"><input id="gcid" style="flex:1;min-width:260px" placeholder="xxxxxxxx-xxxx.apps.googleusercontent.com"><button class="button">บันทึก Client ID</button></form>
+    <p class="small" id="cfg-status"></p>
+    <h3 style="margin:22px 0 6px">ค่าบริการระบบ</h3><p class="small">คิดกับทุกร้าน ต่อออเดอร์ที่ไม่ถูกยกเลิก (ทั้งโต๊ะและส่งถึงบ้าน) รอบบิลตามเดือนปฏิทิน · เดือนที่บันทึกว่าจ่ายแล้วจะล็อกยอดไว้ ไม่เปลี่ยนตามอัตราใหม่</p>
+    <form id="fee" class="toolbar"><label>บาทต่อออเดอร์ <input id="fee-rate" type="number" min="0" max="1000" step="0.01" style="width:110px"></label><button class="button">บันทึกค่าบริการ</button><span id="fee-msg" class="small" role="status"></span></form></section>
+  <section class="panel">
+    <div class="section-head"><div><span class="eyebrow">SHOPS</span><h2>ร้านค้าทั้งหมด</h2></div>
+      <div class="toolbar"><input id="q" placeholder="ค้นหาชื่อ/รหัสร้าน"><select id="f"><option value="">ทุกสถานะ</option><option value="active">เปิดใช้งาน</option><option value="expiring">ใกล้หมดอายุ (≤14 วัน)</option><option value="expired">หมดอายุ</option><option value="suspended">ระงับ</option></select>
+      <button id="refresh" class="ghost">↻</button><button id="add" class="button">+ เพิ่มร้านใหม่</button></div></div>
+    <div id="shops"></div>
+  </section>
+</main>
+</div>
+
+<dialog id="edit"><form id="edit-form">
+  <div class="section-head"><h2 id="edit-title">เพิ่มร้านใหม่</h2><button type="button" class="ghost" data-close>✕</button></div>
+  <div class="two">
+    <label>ชื่อร้าน<input name="name" required maxlength="100"></label>
+    <label>รหัสร้าน (ใช้ในลิงก์)<input name="slug" required pattern="[a-z0-9][a-z0-9\-]{1,30}" maxlength="31" placeholder="เช่น chanara"></label>
+  </div>
+  <div class="two">
+    <label>แพ็กเกจ<input name="plan" maxlength="40" placeholder="เช่น รายเดือน 299"></label>
+    <label>วันหมดอายุ<input name="expires_at" type="date"></label>
+  </div>
+  <label>ผู้ติดต่อ / เบอร์โทร<input name="contact" maxlength="200"></label>
+  <label>หมายเหตุ<textarea name="note" maxlength="500" rows="2"></textarea></label>
+  <div class="two new-only">
+    <label>จำนวนโต๊ะเริ่มต้น<input name="tables" type="number" min="1" max="200" value="10"></label>
+    <label>เมนูเริ่มต้น<select name="seed"><option value="empty">ว่าง (มีแค่หมวด)</option><option value="demo">เมนูตัวอย่าง 12 รายการ</option></select></label>
+  </div>
+  <label class="check edit-only"><input name="active" type="checkbox"> เปิดใช้งาน (ไม่ติ๊ก = ระงับร้าน ลูกค้าและพนักงานเข้าไม่ได้)</label>
+  <div class="form-actions"><button type="button" class="ghost" data-close>ยกเลิก</button><button class="button" type="submit">บันทึก</button></div>
+</form></dialog>
+
+<dialog id="pwd"><div>
+  <div class="section-head"><h2>รหัสผ่านใหม่</h2><button type="button" class="ghost" data-close>✕</button></div>
+  <p>⚠️ <b>แสดงครั้งเดียวเท่านั้น</b> — คัดลอกส่งให้ร้านทางช่องทางส่วนตัว ระบบไม่เก็บรหัสนี้ไว้</p>
+  <div id="pwd-body"></div>
+  <div class="form-actions"><button class="button" data-close>เสร็จแล้ว</button></div>
+</div></dialog>
+
+<dialog id="bill"><div>
+  <div class="section-head"><div><span class="eyebrow">BILLING</span><h2 id="bill-title">ค่าบริการ</h2></div><button type="button" class="ghost" data-close>✕</button></div>
+  <p id="bill-sum"></p><div style="overflow-x:auto"><table class="bill-t" id="bill-t"></table></div>
+  <p class="small">เดือนปัจจุบันยังนับอยู่ บันทึกการชำระได้เมื่อจบเดือนแล้ว</p>
+</div></dialog>
+
+<script src="super.js?v=billing1"></script>
+</body></html>

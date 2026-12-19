@@ -99,6 +99,7 @@ if($a==='report'){owner();
  $all=array_column(rows('SELECT name FROM items WHERE active=1'),'name');$sold=array_column($items,'name');
  reply(['kpi'=>$kpi,'daily'=>$daily,'monthly'=>$monthly,'yearly'=>$yearly,'items'=>$items,'hours'=>$hours,'unsold'=>array_values(array_diff($all,$sold)),'from'=>$from,'to'=>$to,'today'=>$today]);}
 if($a==='tables')reply(['tables'=>rows('SELECT * FROM tables ORDER BY id')]);
+if($a==='billing'){if(!defined('QR_ROOT'))define('QR_ROOT',ROOT);require_once ROOT.'/lib/billing.php';$bl=qr_billing(SLUG);$bl['months']=array_slice($bl['months'],0,12);reply($bl);}
 if($a==='menu')reply(['items'=>rows('SELECT * FROM items ORDER BY id'),'categories'=>rows('SELECT * FROM categories ORDER BY sort,id'),'settings'=>rows('SELECT * FROM settings')]);
 post();$b=body();$id=(int)($b['id']??0);
 switch($a){
