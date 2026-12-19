@@ -98,7 +98,7 @@ const DELIVERY = !token && new URLSearchParams(location.search).has('delivery');
       state.session = data.session || {};
       if (data.brand && window.qrBrand) qrBrand.apply(data.brand);
       $('shop-name').textContent = typeof data.shop === 'string' ? data.shop : label(data.shop || {}) || 'ร้านตัวอย่าง นราคาเฟ่'; { const nm = $('shop-name').textContent.trim(); const lg = document.getElementById('shop-logo'); if (lg && nm) lg.textContent = [...nm.replace(/^ร้าน(ตัวอย่าง)?\s*/,'')][0] || '🍽'; const bn = document.getElementById('shop-banner'); if (bn && data.shop && data.shop.banner) bn.textContent = data.shop.banner; document.title = nm + ' · สั่งอาหาร'; }
-      if (DELIVERY) { state.customer = data.customer; state.quote = data.quote; state.delivery = data.delivery; state.gcid = data.google_client_id; renderAccount(); if (initial) { renderMenu(); restorePendingLogin(); } renderDeliveryOrders(); notice(data.delivery && data.delivery.enabled ? '' : 'ร้านปิดรับออเดอร์ส่งถึงบ้านชั่วคราว'); return; }
+      if (DELIVERY) { state.customer = data.customer; state.payment = data.payment || {}; if (!state.payment.promptpay) state.payMethod = 'cod'; state.quote = data.quote; state.delivery = data.delivery; state.gcid = data.google_client_id; renderAccount(); if (initial) { renderMenu(); restorePendingLogin(); } renderDeliveryOrders(); notice(data.delivery && data.delivery.enabled ? '' : 'ร้านปิดรับออเดอร์ส่งถึงบ้านชั่วคราว'); return; }
       const table = data.table;
       $('table-name').textContent = `โต๊ะ ${typeof table === 'object' ? (table.name || table.number || table.label || table.id || '') : (table || '')}`;
       if (initial) renderMenu();
@@ -126,8 +126,10 @@ const DELIVERY = !token && new URLSearchParams(location.search).has('delivery');
       state.busy = true; $('submit-order').disabled = true;
       try {
         if (DELIVERY && !deliveryReady()) { state.busy = false; $('submit-order').disabled = false; return; }
-        const res = await request('order', { note: DELIVERY && $('order-note') ? $('order-note').value.trim() : '', items: state.cart.map(r => ({ item_id: r.item.id ?? r.item.item_id, quantity: r.quantity, options: r.options.map(o => ({ group_id: o.group_id, option_id: o.option_id })), note: r.note })) });
-        state.cart = []; renderCartBar(); closeSheet(); toast(DELIVERY ? `ส่งออเดอร์แล้ว ยอดรวม ${money(res.total)} (ชำระเงินปลายทาง)` : 'ส่งออเดอร์แล้ว'); await load(); if (DELIVERY) document.getElementById('orders')?.scrollIntoView({ behavior: 'smooth' });
+        const res = await request('order', { payment: DELIVERY ? (state.payMethod || 'cod') : undefined, note: DELIVERY && $('order-note') ? $('order-note').value.trim() : '', items: state.cart.map(r => ({ item_id: r.item.id ?? r.item.item_id, quantity: r.quantity, options: r.options.map(o => ({ group_id: o.group_id, option_id: o.option_id })), note: r.note })) });
+        state.cart = []; renderCartBar(); closeSheet(); const ppOrder = DELIVERY && res.payment && res.payment.method === 'promptpay';
+        toast(DELIVERY ? (ppOrder ? `ส่งออเดอร์แล้ว · โอน ${money(res.total)} แล้วแนบสลิป` : `ส่งออเดอร์แล้ว ยอดรวม ${money(res.total)} (ชำระเงินปลายทาง)`) : 'ส่งออเดอร์แล้ว'); await load();
+        if (ppOrder) showPayment({ ...res.payment, id: res.id }); else if (DELIVERY) document.getElementById('orders')?.scrollIntoView({ behavior: 'smooth' });
       } catch (err) { toast(err.message); $('submit-order').disabled = false; } finally { state.busy = false; }
       return;
     }
@@ -150,27 +152,90 @@ const DELIVERY = !token && new URLSearchParams(location.search).has('delivery');
   function deliverySummary() {
     const c = state.customer, q = state.quote, fee = q && q.ok ? q.fee : null;
     const addr = c && c.lat != null ? `<div class="cart-line"><div><strong>📍 ส่งที่: ${esc(c.recipient)} · ${esc(c.phone)}</strong><small>${esc(c.address_text)}</small>${q ? `<small>${q.ok ? `ระยะทางประมาณ ${q.km} กม. (เส้นตรง)` : '⚠️ ' + esc(q.error)}</small>` : ''}</div><div><button type="button" data-d="address">แก้ไข</button></div></div>` : '<p class="muted">ยังไม่ได้ระบุที่อยู่จัดส่ง</p>';
-    return addr + `<label class="field-label" for="order-note">หมายเหตุถึงร้าน / คนส่ง</label><textarea id="order-note" class="note" maxlength="300" placeholder="เช่น โทรก่อนถึง ฝากไว้หน้าบ้าน"></textarea>
+    const pp = state.payment && state.payment.promptpay, pm = pp ? (state.payMethod || 'cod') : 'cod';
+    const choice = pp ? `<fieldset class="pay-choice"><legend class="field-label">วิธีชำระเงิน</legend>
+      <label class="option"><span><input type="radio" name="pay" value="cod" ${pm === 'cod' ? 'checked' : ''}>เก็บเงินปลายทาง</span><span aria-hidden="true">💵</span></label>
+      <label class="option"><span><input type="radio" name="pay" value="promptpay" ${pm === 'promptpay' ? 'checked' : ''}>โอนผ่าน PromptPay แล้วแนบสลิป</span><span aria-hidden="true">📱</span></label></fieldset>` : '';
+    return addr + choice + `<label class="field-label" for="order-note">หมายเหตุถึงร้าน / คนส่ง</label><textarea id="order-note" class="note" maxlength="300" placeholder="เช่น โทรก่อนถึง ฝากไว้หน้าบ้าน"></textarea>
       <div class="cart-summary"><span>ค่าอาหาร</span><span>${money(total())}</span></div>
       <div class="cart-summary"><span>ค่าส่ง</span><span>${fee == null ? '—' : money(fee)}</span></div>
-      <div class="cart-summary"><span><b>รวมทั้งหมด (ชำระปลายทาง)</b></span><span><b>${money(total() + (fee || 0))}</b></span></div>`;
+      <div class="cart-summary"><span><b id="pay-total-label">รวมทั้งหมด (${(state.payMethod === 'promptpay' && state.payment && state.payment.promptpay) ? 'โอน PromptPay' : 'ชำระปลายทาง'})</b></span><span><b>${money(total() + (fee || 0))}</b></span></div>`;
   }
   function deliveryFooter() {
     if (!state.customer) return `<button type="button" class="primary-button" data-d="login"><span>เข้าสู่ระบบด้วย Google เพื่อสั่ง</span><span>→</span></button>`;
     if (state.customer.lat == null) return `<button type="button" class="primary-button" data-d="address"><span>ระบุที่อยู่จัดส่ง</span><span>📍</span></button>`;
     const fee = state.quote && state.quote.ok ? state.quote.fee : 0;
-    return `<button id="submit-order" type="button" class="primary-button" ${state.quote && !state.quote.ok ? 'disabled' : ''}><span>ยืนยันสั่ง · เก็บเงินปลายทาง</span><span>${money(total() + fee)}</span></button>`;
+    return `<button id="submit-order" type="button" class="primary-button" ${state.quote && !state.quote.ok ? 'disabled' : ''}><span>${(state.payMethod === 'promptpay' && state.payment && state.payment.promptpay) ? 'ยืนยันสั่ง · ไปหน้าชำระเงิน' : 'ยืนยันสั่ง · เก็บเงินปลายทาง'}</span><span>${money(total() + fee)}</span></button>`;
   }
   function renderAccount() {
     const c = state.customer;
     $('table-name').innerHTML = c ? `🛵 ส่งถึงบ้าน · ${esc(c.name || c.email)} <button type="button" class="link-btn" data-d="address">📍 ที่อยู่</button> <button type="button" class="link-btn" data-d="logout">ออก</button>` : '🛵 สั่งอาหารส่งถึงบ้าน <button type="button" class="link-btn" data-d="login">เข้าสู่ระบบ</button>';
   }
+  const PAY_D = { awaiting: 'รอชำระเงิน — โอนแล้วแนบสลิป', submitted: 'ส่งสลิปแล้ว — รอร้านตรวจสลิป', confirmed: 'ร้านยืนยันรับเงินแล้ว ✓', rejected: 'สลิปไม่ผ่านการตรวจ — กรุณาส่งใหม่' };
+  function payLine(o) {
+    if (o.payment_method !== 'promptpay') return '<small class="pay-line">💵 ชำระปลายทาง</small>';
+    const btn = o.pay ? `<button type="button" class="link-btn pay-btn" data-pay-order="${esc(o.id)}">${o.payment_status === 'submitted' ? 'ส่งสลิปใหม่' : 'ชำระเงิน / แนบสลิป'}</button>` : '';
+    return `<div class="pay-line pay-${esc(o.payment_status)}"><small>📱 PromptPay · ${esc(PAY_D[o.payment_status] || o.payment_status)}</small>${btn}</div>`;
+  }
+  const fmtPP = id => { const d = String(id || '').replace(/\D/g, ''); return d.length === 10 ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : d.length === 13 ? `${d[0]}-${d.slice(1, 5)}-${d.slice(5, 10)}-${d.slice(10, 12)}-${d[12]}` : d; };
+  async function qrPng(svg, amount, name) {
+    const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
+    const cv = document.createElement('canvas'); cv.width = 640; cv.height = 780; const g = cv.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 40, 40, 560, 560);
+    g.fillStyle = '#1d2939'; g.textAlign = 'center'; g.font = 'bold 44px sans-serif'; g.fillText(money(amount), 320, 670);
+    g.font = '28px sans-serif'; g.fillText(('PromptPay ' + (name || '')).slice(0, 40), 320, 725);
+    return cv.toDataURL('image/png');
+  }
+  async function shrink(file) {
+    if (file.size < 1.5e6 || !/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+    try { const bmp = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)); const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k); cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height); const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', .85)); return blob ? new File([blob], 'slip.jpg', { type: 'image/jpeg' }) : file; } catch (_) { return file; }
+  }
+  async function showPayment(p) {
+    state.paying = p;
+    openSheet('ชำระเงินผ่าน PromptPay', '<p class="muted">กำลังสร้าง QR…</p>', '');
+    try { await loadScript('qr.js'); } catch (_) { $('sheet-body').innerHTML = '<p>โหลด QR ไม่สำเร็จ กรุณาลองใหม่</p>'; return; }
+    const q = qrcode(0, 'M'); q.addData(p.payload); q.make(); const svg = q.createSvgTag({ cellSize: 6, margin: 4 });
+    $('sheet-body').innerHTML = `<div class="pay-box"><p class="muted">ออเดอร์ #${esc(p.id)} · ยอดที่ต้องโอน</p>
+      <p id="pay-amount" class="pay-amount" data-amount="${esc(p.amount)}">${money(p.amount)}</p>
+      <div id="pay-qr" class="pay-qr" data-payload="${esc(p.payload)}" role="img" aria-label="QR PromptPay ยอด ${esc(money(p.amount))}">${svg}</div>
+      <p class="pay-acc">${p.name ? `ชื่อบัญชี <b>${esc(p.name)}</b><br>` : ''}PromptPay <b>${esc(fmtPP(p.pp_id))}</b> <button type="button" class="link-btn" data-copy-pp="${esc(String(p.pp_id).replace(/\D/g, ''))}">คัดลอก</button></p>
+      <p><a id="pay-save" class="outline-button" download="promptpay-order-${esc(p.id)}.png" href="#">บันทึกรูป QR ลงเครื่อง</a></p>
+      <ol class="pay-steps"><li>สแกน QR นี้ด้วยแอปธนาคาร หรือบันทึกรูป QR แล้วเลือก “สแกนจากรูปภาพ” ในแอปธนาคาร ยอดเงินจะขึ้นให้อัตโนมัติ</li><li>ตรวจชื่อบัญชีให้ตรงก่อนกดโอน</li><li>แนบสลิปการโอนด้านล่าง แล้วกด “ส่งสลิป”</li></ol>
+      <label class="field-label" for="slip-file">แนบสลิปการโอน</label><input id="slip-file" class="note" type="file" accept="image/png,image/jpeg,image/webp,image/*">
+      <img id="slip-preview" class="slip-preview" alt="ตัวอย่างสลิป" hidden><p id="slip-msg" class="pay-msg" role="status" aria-live="polite"></p></div>`;
+    $('sheet-footer').innerHTML = '<button id="slip-send" type="button" class="primary-button"><span>ส่งสลิป</span><span>↑</span></button>';
+    qrPng(svg, p.amount, p.name).then(u => { const a = $('pay-save'); if (a) a.href = u; }).catch(() => { const a = $('pay-save'); if (a) a.hidden = true; });
+  }
+  async function sendSlip() {
+    const p = state.paying, inp = $('slip-file'), msg = $('slip-msg'), btn = $('slip-send'); if (!p || !inp) return;
+    const say = (t, ok) => { msg.textContent = t; msg.style.color = ok ? '#067647' : '#b42318'; };
+    if (!inp.files[0]) return say('กรุณาเลือกรูปสลิปก่อน');
+    if (inp.files[0].size > 15e6) return say('ไฟล์ใหญ่เกินไป กรุณาเลือกรูปสลิปที่เล็กกว่านี้');
+    btn.disabled = true; say('กำลังส่งสลิป…', true);
+    try {
+      const fd = new FormData(); fd.append('id', p.id); fd.append('slip', await shrink(inp.files[0]));
+      const r = await fetch(`api.php?s=${encodeURIComponent(SHOP)}&action=dslip`, { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: fd });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || j.success === false) throw Error(j.error || 'ส่งสลิปไม่สำเร็จ');
+      state.paying = null; closeSheet(); toast('ส่งสลิปแล้ว ร้านกำลังตรวจสอบ'); await load();
+      document.getElementById('orders')?.scrollIntoView({ behavior: 'smooth' });
+    } catch (err) { say(err.message); btn.disabled = false; }
+  }
+  document.addEventListener('change', e => {
+    if (e.target.name === 'pay') { state.payMethod = e.target.value; if ($('sheet-footer')) $('sheet-footer').innerHTML = deliveryFooter(); const lbl = $('pay-total-label'); if (lbl) lbl.textContent = `รวมทั้งหมด (${state.payMethod === 'promptpay' ? 'โอน PromptPay' : 'ชำระปลายทาง'})`; }
+    if (e.target.id === 'slip-file' && e.target.files[0]) { const pv = $('slip-preview'); pv.src = URL.createObjectURL(e.target.files[0]); pv.hidden = false; $('slip-msg').textContent = ''; }
+  });
+  document.addEventListener('click', e => {
+    const po = e.target.closest('[data-pay-order]'); if (po) { const o = (state.orders || []).find(x => String(x.id) === po.dataset.payOrder); if (o && o.pay) showPayment({ ...o.pay, id: o.id }); return; }
+    if (e.target.closest('#slip-send')) return sendSlip();
+    const cp = e.target.closest('[data-copy-pp]'); if (cp) { navigator.clipboard?.writeText(cp.dataset.copyPp).then(() => { cp.textContent = 'คัดลอกแล้ว ✓'; }, () => {}); }
+  });
   function renderDeliveryOrders() {
     const os = state.orders || [];
     $('orders').innerHTML = !state.customer ? '<p class="muted">เข้าสู่ระบบเพื่อดูออเดอร์ของคุณ</p>' : os.length ? os.map(o => `<div class="bill-row" style="display:block"><div style="display:flex;justify-content:space-between"><strong>ออเดอร์ #${esc(o.id)}</strong><span class="status">${esc(STATUS_D[o.status] || o.status)}</span></div>
       <small>${esc(o.created_at)}</small>${(o.items || []).map(i => `<div style="display:flex;justify-content:space-between"><small>${esc(i.quantity)} × ${esc(i.name)}${i.options_text ? ' · ' + esc(i.options_text) : ''}</small><small>${money(i.total)}</small></div>`).join('')}
       <div style="display:flex;justify-content:space-between"><small>ค่าส่ง (${esc(o.distance_km)} กม.)</small><small>${money(o.delivery_fee)}</small></div>
-      <div style="display:flex;justify-content:space-between"><b>รวม (ชำระปลายทาง)</b><b>${money(o.total)}</b></div></div>`).join('') : '<p class="muted">ยังไม่มีออเดอร์</p>';
+      ${payLine(o)}<div style="display:flex;justify-content:space-between"><b>รวม (${o.payment_method === 'promptpay' ? 'โอน PromptPay' : 'ชำระปลายทาง'})</b><b>${money(o.total)}</b></div></div>`).join('') : '<p class="muted">ยังไม่มีออเดอร์</p>';
   }
   function loadScript(src) { return new Promise((ok, bad) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(Error('โหลดไม่สำเร็จ')); document.head.append(s); }); }
   function restorePendingLogin() {

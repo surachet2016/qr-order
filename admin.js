@@ -53,6 +53,21 @@ $('#logo-remove').onclick = async () => {
 const TMB = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 const monthTh = m => { const [y, n] = String(m).split('-'); return `${TMB[+n - 1]} ${+y + 543}`; };
 const baht = n => '฿' + (Number(n) || 0).toLocaleString('th-TH', {maximumFractionDigits: 2});
+// --- PromptPay settings ---
+let ppPreview = null;
+function drawPayment() {
+  if (document.activeElement !== $('#pp-id')) $('#pp-id').value = settings.promptpay_id || '';
+  if (document.activeElement !== $('#pp-name')) $('#pp-name').value = settings.promptpay_name || '';
+  $('#pp-on').checked = settings.promptpay_enabled === '1';
+  $('#pp-preview-wrap').hidden = !ppPreview;
+  $('#pp-preview').innerHTML = ppPreview && typeof qrcode === 'function' ? qrSvg(ppPreview, 4) : '';
+}
+$('#pp-save').onclick = async () => {
+  const m = $('#pp-msg'), set = (t, ok) => { m.textContent = t; m.style.color = ok ? '#067647' : '#b42318'; };
+  try { await api('save_payment', {enabled: $('#pp-on').checked, id: $('#pp-id').value.trim(), name: $('#pp-name').value.trim()}); await load(); set($('#pp-on').checked ? 'บันทึกแล้ว ✓ ลูกค้าเลือกโอน PromptPay ได้แล้ว' : 'บันทึกแล้ว ✓ ปิดการโอน PromptPay (เหลือเก็บเงินปลายทาง)', true); }
+  catch (err) { set(err.message); }
+};
+
 async function loadBilling() {
   try {
     const b = await api('billing'), due = b.months.filter(m => m.status === 'due');
@@ -67,8 +82,8 @@ async function load() {
   try {
     const [m, t] = await Promise.all([api('menu'), api('tables')]);
     items = m.items || []; cats = m.categories || []; tables = t.tables || [];
-    settings = Object.fromEntries((m.settings || []).map(s => [s.key, s.value]));
-    draw(); drawDelivery(); drawBrand();
+    settings = Object.fromEntries((m.settings || []).map(s => [s.key, s.value])); ppPreview = m.pp_preview || null;
+    draw(); drawDelivery(); drawBrand(); drawPayment();
   } catch (e) { say(e.message); }
 }
 
