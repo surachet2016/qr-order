@@ -1,0 +1,38 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>รายงานยอดขาย</title><link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="report-layout.css?v=1"></head><body>
+<header class="top"><div><span class="eyebrow" id="eyebrow">OWNER · REPORTS</span><h1>รายงานยอดขาย</h1><p id="shopname">สรุปยอดขายและเมนูขายดี</p></div>
+<nav><a href="staff.html">ออเดอร์</a><a href="admin.html">จัดการร้าน</a><a aria-current="page" class="active" href="report.html">รายงาน</a><button id="logout" class="ghost">ออกจากระบบ</button></nav></header>
+<main>
+<div id="alert" role="status" aria-live="polite"></div>
+<div class="kpis" id="kpis"></div>
+
+<section class="panel">
+  <div class="section-head"><div><span class="eyebrow">PERIOD</span><h2>ช่วงเวลาที่ดู</h2></div>
+  <button class="ghost" id="csv">ส่งออก CSV</button></div><div class="report-filters" id="ranges"><div class="presets">
+    <button class="ghost" data-r="today">วันนี้</button><button class="ghost" data-r="7">7 วัน</button><button class="ghost" data-r="30">30 วัน</button>
+    <button class="ghost" data-r="month">เดือนนี้</button><button class="ghost" data-r="lastmonth">เดือนที่แล้ว</button><button class="ghost" data-r="year">ปีนี้</button>
+    </div><div class="dates"><label>ตั้งแต่วันที่<input type="date" id="from"></label><label>ถึงวันที่<input type="date" id="to"></label><button class="button" id="apply">ดูรายงาน</button>
+    
+  </div></div>
+  <p id="range-sum" class="muted"></p>
+  <h3>ยอดขายรายวัน</h3><div class="plot-scroll" tabindex="0" aria-label="เลื่อนดูกราฟตามช่วงเวลา"><div class="plot-track"><div class="chart" id="daily"></div><div class="axis" id="daily-x"></div></div></div>
+</section>
+
+<div class="grid2">
+  <section class="panel"><div class="section-head"><div><span class="eyebrow">TOP 5</span><h2>เมนูขายดี (ตามจำนวน)</h2></div></div><ol class="rankings" id="top-qty"></ol></section>
+  <section class="panel"><div class="section-head"><div><span class="eyebrow">TOP 5</span><h2>เมนูทำเงินสูงสุด</h2></div></div><ol class="rankings" id="top-sales"></ol></section>
+</div>
+
+<div class="grid2">
+  <section class="panel"><h2>ขายน้อย / ยังไม่มีคนสั่ง</h2><div id="low"></div><div class="tip" id="advice"></div></section>
+  <section class="panel"><h2>ช่วงเวลาที่ขายดี</h2><div class="plot-scroll" tabindex="0" aria-label="เลื่อนดูกราฟตามช่วงเวลา"><div class="plot-track"><div class="chart" id="hours" style="height:150px"></div><div class="axis" id="hours-x"></div></div></div></section>
+</div>
+
+<div class="grid2">
+  <section class="panel"><h2>รายเดือน (12 เดือนล่าสุด)</h2><div class="plot-scroll" tabindex="0" aria-label="เลื่อนดูกราฟตามช่วงเวลา"><div class="plot-track"><div class="chart" id="monthly" style="height:150px"></div><div class="axis" id="monthly-x"></div></div></div><table class="t" id="monthly-t"></table></section>
+  <section class="panel"><h2>รายปี</h2><table class="t" id="yearly"></table><h3 style="margin-top:18px">ทุกเมนูในช่วงที่เลือก</h3><table class="t" id="allitems"></table></section>
+</div>
+</main>
+<script src="report.js?v=layout1"></script>
+</body></html>
