@@ -1,0 +1,7 @@
+*.sqlite
+*.sqlite-*
+password.hash
+uploads/
+.env
+*.log
+.DS_Store
