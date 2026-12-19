@@ -16,3 +16,11 @@ sudo -u www-data php /var/www/qr-order-data/set-password.php staff   # พนั
 sudo -u www-data php /var/www/qr-order-data/set-password.php owner   # เจ้าของร้าน: ทุกอย่าง + แก้เมนู/ราคา/โต๊ะ/QR/ตั้งค่า
 ```
 Staff are blocked server-side (HTTP 403) from all menu/table/settings/upload actions.
+
+## Multi-shop platform
+- Super admin: `super.html` — create/renew/suspend/delete shops, reset shop passwords, open any shop back office, sales overview.
+- Set super password: `sudo -u www-data php /var/www/qr-order-data/set-password.php super`
+- Shop passwords: `sudo -u www-data php /var/www/qr-order-data/set-password.php <shop> owner|staff`
+- Shop URLs carry `?s=<shop>`; requests without `s` default to `demo` (old QR codes keep working).
+- Data: `/var/www/qr-order-data/platform.sqlite` (shop registry) and `shops/<shop>/` (orders.sqlite, hashes, uploads). Deleted shops move to `trash/`.
+- Shared server code: `lib/shop.php` → deploy to `/var/www/qr-order-data/lib/shop.php`.

@@ -1,7 +1,8 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const token = new URLSearchParams(location.search).get('t');
+  const SHOP=(new URLSearchParams(location.search).get('s')||'demo').toLowerCase().replace(/[^a-z0-9-]/g,'');const withShop=u=>u+(u.includes('?')?'&':'?')+'s='+encodeURIComponent(SHOP);document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('a[href$=".html"]').forEach(a=>a.href=withShop(a.getAttribute('href'))));
+const token = new URLSearchParams(location.search).get('t');
   const state = { items: [], categories: [], orders: [], cart: [], active: 'all', selected: null, quantity: 1, busy: false };
   const money = n => `฿${Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 })}`;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -13,7 +14,7 @@
   const toast = text => { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toast.timer); toast.timer = setTimeout(() => $('toast').hidden = true, 3000); };
   const notice = text => { $('notice').textContent = text; $('notice').hidden = !text; };
   async function request(action, body) {
-    const url = `api.php?action=${encodeURIComponent(action)}&t=${encodeURIComponent(token || '')}`;
+    const url = `api.php?s=${encodeURIComponent(SHOP)}&action=${encodeURIComponent(action)}&t=${encodeURIComponent(token || '')}`;
     const response = await fetch(url, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify({ token, t: token, ...body }) });
     const data = await response.json();
     if (!response.ok || data.error || data.success === false) throw new Error(typeof data.error === 'string' ? data.error : data.message || 'ไม่สามารถดำเนินการได้');
@@ -77,7 +78,7 @@
       state.categories = list(data.categories);
       state.orders = data.orders || [];
       state.session = data.session || {};
-      $('shop-name').textContent = typeof data.shop === 'string' ? data.shop : label(data.shop || {}) || 'ร้านตัวอย่าง นราคาเฟ่';
+      $('shop-name').textContent = typeof data.shop === 'string' ? data.shop : label(data.shop || {}) || 'ร้านตัวอย่าง นราคาเฟ่'; { const nm = $('shop-name').textContent.trim(); const lg = document.getElementById('shop-logo'); if (lg && nm) lg.textContent = [...nm.replace(/^ร้าน(ตัวอย่าง)?\s*/,'')][0] || '🍽'; const bn = document.getElementById('shop-banner'); if (bn && data.shop && data.shop.banner) bn.textContent = data.shop.banner; document.title = nm + ' · สั่งอาหาร'; }
       const table = data.table;
       $('table-name').textContent = `โต๊ะ ${typeof table === 'object' ? (table.name || table.number || table.label || table.id || '') : (table || '')}`;
       if (initial) renderMenu();

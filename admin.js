@@ -1,5 +1,6 @@
 (() => {
 'use strict';
+const SHOP=(new URLSearchParams(location.search).get('s')||'demo').toLowerCase().replace(/[^a-z0-9-]/g,'');const withShop=u=>u+(u.includes('?')?'&':'?')+'s='+encodeURIComponent(SHOP);document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('a[href$=".html"]').forEach(a=>a.href=withShop(a.getAttribute('href'))));
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = n => new Intl.NumberFormat('th-TH', {style:'currency', currency:'THB'}).format(Number(n) || 0);
@@ -7,14 +8,14 @@ let items = [], cats = [], tables = [], settings = {}, editing = null;
 
 async function api(action, data) {
   const opt = data === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'}, body:JSON.stringify(data)};
-  const r = await fetch('api.php?action=' + encodeURIComponent(action), {credentials:'same-origin', cache:'no-store', ...opt});
+  const r = await fetch(withShop('api.php') + '&action=' + encodeURIComponent(action), {credentials:'same-origin', cache:'no-store', ...opt});
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401) { location.href = 'login.html'; throw Error('กรุณาเข้าสู่ระบบ'); }
+  if (r.status === 401) { location.href = withShop('login.html'); throw Error('กรุณาเข้าสู่ระบบ'); }
   if (!r.ok || j.success === false) throw Error(j.error || j.message || 'เกิดข้อผิดพลาด');
   return j.data ?? j;
 }
 const say = (s, ok) => { const a = $('#alert'); a.textContent = s || ''; a.className = ok ? 'ok' : ''; if (ok) setTimeout(() => { if (a.textContent === s) a.textContent = ''; }, 3000); };
-const tableUrl = t => { const u = new URL('./', location.href); u.searchParams.set('t', t.token); return u.href; };
+const tableUrl = t => { const u = new URL('./', location.href); u.searchParams.set('s', SHOP); u.searchParams.set('t', t.token); return u.href; };
 
 async function load() {
   try {
@@ -34,7 +35,7 @@ function draw() {
   $('#menus').innerHTML = cats.map(c => {
     const list = items.filter(i => +i.category_id === +c.id);
     return `<h3 class="cat-h">${esc(c.name)}</h3>` + (list.map(m => `<article class="row">
-      <div class="item-icon">${m.image ? `<img src="api.php?action=image&id=${m.id}&v=${esc(m.image)}" alt="">` : esc(m.emoji || '🍽️')}</div>
+      <div class="item-icon">${m.image ? `<img src="api.php?s=${SHOP}&action=image&id=${m.id}&v=${esc(m.image)}" alt="">` : esc(m.emoji || '🍽️')}</div>
       <div class="grow"><strong>${esc(m.name)}</strong>${+m.recommended ? ' <span class="tag">แนะนำ</span>' : ''}
         <small>${esc(m.description || 'ไม่มีรายละเอียด')}</small>
         <span class="price">${money(m.price)} · ${+m.sold_out ? '<b class="danger-text">หมด</b>' : 'พร้อมขาย'}</span></div>
@@ -102,7 +103,7 @@ function openEditor(kind, obj) {
 async function uploadImage(id, file) {
   if (file.size > 2097152) throw Error('ไฟล์ต้องไม่เกิน 2MB');
   const fd = new FormData(); fd.append('id', id); fd.append('image', file);
-  const r = await fetch('api.php?action=upload', {method:'POST', credentials:'same-origin', headers:{'X-Requested-With':'XMLHttpRequest'}, body:fd});
+  const r = await fetch(withShop('api.php') + '&action=upload', {method:'POST', credentials:'same-origin', headers:{'X-Requested-With':'XMLHttpRequest'}, body:fd});
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.success === false) throw Error(j.error || 'อัปโหลดรูปไม่สำเร็จ');
 }
@@ -193,6 +194,6 @@ $('#print-all').onclick = printAll;
 $('#close').onclick = $('#cancel').onclick = () => $('#editor').close();
 $('#qr-close').onclick = () => $('#qr-dialog').close();
 $('#print').onclick = () => window.print();
-$('#logout').onclick = async () => { try { await api('logout', {}); } finally { location.href = 'login.html'; } };
-api('me').then(m=>{if(m.role!=='owner'){location.href='staff.html';return}load()}).catch(e=>say(e.message));
+$('#logout').onclick = async () => { try { await api('logout', {}); } finally { location.href = withShop('login.html'); } };
+api('me').then(m=>{if(m.role!=='owner'){location.href=withShop('staff.html');return}load()}).catch(e=>say(e.message));
 })();
