@@ -10,8 +10,16 @@ let seenO=null,seenC=null;let actx=null;
 function soundOn(){return actx&&actx.state==='running'}
 function unlock(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume().then(()=>{syncBtn();localStorage.setItem('qrSound','1')})}catch(_){}}
 function syncBtn(){const b=document.querySelector('#sound');if(!b)return;b.textContent=soundOn()?'🔔 เสียงเปิดอยู่ (กดทดสอบ)':'🔕 กดเพื่อเปิดเสียงแจ้งเตือน';b.classList.toggle('button',!soundOn());b.classList.toggle('ghost',soundOn())}
-function beep(){if(!soundOn())return;const t=actx.currentTime;[0,.25,.5].forEach((d,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=i===1?1175:880;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.5,t+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d+.22);o.start(t+d);o.stop(t+d+.23)});if(navigator.vibrate)navigator.vibrate([200,100,200])}
-(()=>{const b=document.createElement('button');b.id='sound';b.type='button';const ref=document.querySelector('#refresh');ref.insertAdjacentElement('afterend',b);b.style.marginLeft='8px';b.onclick=()=>{if(soundOn())beep();else unlock()};syncBtn();
+const SOUNDS={
+ chime:{name:'🔔 กริ่ง 3 จังหวะ',notes:[[880,0,.22],[1175,.25,.22],[880,.5,.22]],type:'sine'},
+ ding:{name:'🛎️ กระดิ่งเคาน์เตอร์',notes:[[1568,0,.9],[2093,0,.6]],type:'sine',decay:true},
+ marimba:{name:'🎵 มาริมบา',notes:[[523,0,.18],[659,.15,.18],[784,.3,.18],[1047,.45,.35]],type:'triangle'},
+ alarm:{name:'🚨 สัญญาณเร่งด่วน (ดัง)',notes:[[988,0,.15],[740,.17,.15],[988,.34,.15],[740,.51,.15],[988,.68,.15],[740,.85,.15]],type:'square',vol:.25},
+ pop:{name:'💧 ป๊อปเบาๆ',notes:[[600,0,.08],[900,.12,.1]],type:'sine',slide:true}
+};
+let soundKey=localStorage.getItem('qrSoundType')||'chime'; if(!SOUNDS[soundKey])soundKey='chime';
+function beep(key){if(!soundOn())return;const s=SOUNDS[key||soundKey],t=actx.currentTime,v=s.vol||.5;s.notes.forEach(([f,d,len])=>{const o=actx.createOscillator(),g=actx.createGain();o.type=s.type;o.frequency.setValueAtTime(f,t+d);if(s.slide)o.frequency.exponentialRampToValueAtTime(f*1.6,t+d+len);o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(v,t+d+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d+(s.decay?len:len*.95));o.start(t+d);o.stop(t+d+len+.02)});if(navigator.vibrate)navigator.vibrate(key==='alarm'||soundKey==='alarm'&&!key?[300,100,300,100,300]:[200,100,200])}
+(()=>{const b=document.createElement('button');b.id='sound';b.type='button';const ref=document.querySelector('#refresh');ref.insertAdjacentElement('afterend',b);b.style.marginLeft='8px';const sel=document.createElement('select');sel.id='soundType';sel.title='เลือกเสียงแจ้งเตือน';sel.style.marginLeft='8px';sel.style.padding='.45em';sel.style.borderRadius='10px';sel.innerHTML=Object.entries(SOUNDS).map(([k,v])=>`<option value="${k}" ${k===soundKey?'selected':''}>${v.name}</option>`).join('');sel.onchange=()=>{soundKey=sel.value;localStorage.setItem('qrSoundType',soundKey);if(!soundOn())unlock();setTimeout(()=>beep(),150)};b.insertAdjacentElement('afterend',sel);b.onclick=()=>{if(soundOn())beep();else unlock()};syncBtn();
  document.addEventListener('pointerdown',()=>{if(!soundOn())unlock()},{once:true});
  if(localStorage.getItem('qrSound'))document.addEventListener('keydown',()=>{if(!soundOn())unlock()},{once:true});})();
 function notify(d){const o=Math.max(0,...orders.map(x=>+x.id)),c=Math.max(0,...(d.calls||[]).map(x=>+x.id));if(seenO!==null&&(o>seenO||c>seenC)){beep();const t=document.title.replace(/^🔔 /,'');document.title='🔔 '+t;setTimeout(()=>document.title=t,8000)}seenO=o;seenC=c}
