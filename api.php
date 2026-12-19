@@ -40,6 +40,22 @@ if($a==='call'){post();$t=table();ratelimit('call:'.$t['id'],15);$b=body();$reas
 auth();
 if(!in_array($a,['orders','update_order','done_call','close_table'],true))owner();
 if($a==='orders'){ $o=rows('SELECT * FROM orders ORDER BY id DESC LIMIT 150');foreach($o as &$v)$v['items']=rows('SELECT item_name AS name,quantity,price,total,note,options_text FROM order_lines WHERE order_id=?',[$v['id']]);reply(['orders'=>$o,'calls'=>rows('SELECT * FROM calls WHERE done=0 ORDER BY id DESC'),'tables'=>rows('SELECT id,number,session_id FROM tables ORDER BY id')]);}
+if($a==='report'){owner();
+ $from=(string)($_GET['from']??'');$to=(string)($_GET['to']??'');$re='/^\d{4}-\d{2}-\d{2}$/';
+ if(!preg_match($re,$from)||!preg_match($re,$to)||$from>$to)err('ช่วงวันที่ไม่ถูกต้อง');
+ $ok="status!='cancelled'";$today=date('Y-m-d');
+ $k=function($w,$p)use($ok){return one("SELECT COUNT(*) orders,COALESCE(SUM(total),0) sales FROM orders WHERE $ok AND $w",$p);};
+ $kpi=['today'=>$k('substr(created_at,1,10)=?',[$today]),'yesterday'=>$k('substr(created_at,1,10)=?',[date('Y-m-d',strtotime('-1 day'))]),
+   'month'=>$k('substr(created_at,1,7)=?',[date('Y-m')]),'last_month'=>$k('substr(created_at,1,7)=?',[date('Y-m',strtotime('first day of last month'))]),
+   'year'=>$k('substr(created_at,1,4)=?',[date('Y')]),'range'=>$k('substr(created_at,1,10) BETWEEN ? AND ?',[$from,$to]),
+   'cancelled_range'=>one("SELECT COUNT(*) orders,COALESCE(SUM(total),0) sales FROM orders WHERE status='cancelled' AND substr(created_at,1,10) BETWEEN ? AND ?",[$from,$to])];
+ $daily=rows("SELECT substr(created_at,1,10) d,COUNT(*) orders,SUM(total) sales FROM orders WHERE $ok AND substr(created_at,1,10) BETWEEN ? AND ? GROUP BY d ORDER BY d",[$from,$to]);
+ $monthly=rows("SELECT substr(created_at,1,7) m,COUNT(*) orders,SUM(total) sales FROM orders WHERE $ok AND created_at>=? GROUP BY m ORDER BY m",[date('Y-m-01',strtotime('first day of -11 months'))]);
+ $yearly=rows("SELECT substr(created_at,1,4) y,COUNT(*) orders,SUM(total) sales FROM orders WHERE $ok GROUP BY y ORDER BY y");
+ $items=rows("SELECT l.item_name name,SUM(l.quantity) qty,SUM(l.total) sales,COUNT(DISTINCT o.id) orders FROM order_lines l JOIN orders o ON o.id=l.order_id WHERE o.$ok AND substr(o.created_at,1,10) BETWEEN ? AND ? GROUP BY l.item_name ORDER BY qty DESC,sales DESC",[$from,$to]);
+ $hours=rows("SELECT CAST(substr(created_at,12,2) AS INTEGER) h,COUNT(*) orders,SUM(total) sales FROM orders WHERE $ok AND substr(created_at,1,10) BETWEEN ? AND ? GROUP BY h ORDER BY h",[$from,$to]);
+ $all=array_column(rows('SELECT name FROM items WHERE active=1'),'name');$sold=array_column($items,'name');
+ reply(['kpi'=>$kpi,'daily'=>$daily,'monthly'=>$monthly,'yearly'=>$yearly,'items'=>$items,'hours'=>$hours,'unsold'=>array_values(array_diff($all,$sold)),'from'=>$from,'to'=>$to,'today'=>$today]);}
 if($a==='tables')reply(['tables'=>rows('SELECT * FROM tables ORDER BY id')]);
 if($a==='menu')reply(['items'=>rows('SELECT * FROM items ORDER BY id'),'categories'=>rows('SELECT * FROM categories ORDER BY sort,id'),'settings'=>rows('SELECT * FROM settings')]);
 post();$b=body();$id=(int)($b['id']??0);
