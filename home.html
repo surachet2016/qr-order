@@ -133,6 +133,10 @@ footer.site nav{display:flex;flex-wrap:wrap;gap:8px 20px}
 footer.site a{text-decoration:none}
 footer.site a:hover{color:var(--ink);text-decoration:underline}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* Thai marks extend above/below the baseline: keep headline lines safely apart. */
+.hero h1{line-height:1.65;letter-spacing:normal}
+.hero h1 em{letter-spacing:normal}
 </style>
 </head>
 <body>
