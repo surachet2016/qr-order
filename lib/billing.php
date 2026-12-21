@@ -37,11 +37,18 @@ function qr_platform_pp(): array { $id = qr_cfg('platform_pp_id'); return ['id' 
 function qr_slip_dir(): string { $d = QR_ROOT . '/billing-slips'; if (!is_dir($d)) mkdir($d, 0750, true); return $d; }
 function qr_valid_slip_name(string $n): bool { return (bool)preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/', $n); }
 
+/** First day that is billed (YYYY-MM-DD) for shops on a free trial, else null. */
+function qr_trial_ends(string $slug): ?string {
+    $st = qr_platform()->prepare('SELECT trial_ends FROM shops WHERE slug=?'); $st->execute([$slug]);
+    $v = (string)($st->fetchColumn() ?: ''); return preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : null;
+}
 /** ['YYYY-MM' => billable order count] for one shop. */
 function qr_order_counts(string $slug): array {
     if (!is_file(qr_shop_dir($slug) . '/orders.sqlite')) return [];
-    $out = [];
-    foreach (qr_shop_db($slug)->query("SELECT substr(created_at,1,7) m, COUNT(*) c FROM orders WHERE status IS NOT 'cancelled' AND created_at IS NOT NULL GROUP BY 1") as $r)
+    $out = []; $from = qr_trial_ends($slug) ?? '0000-00-00';   // orders during the free trial are not billed
+    $st = qr_shop_db($slug)->prepare("SELECT substr(created_at,1,7) m, COUNT(*) c FROM orders WHERE status IS NOT 'cancelled' AND created_at IS NOT NULL AND created_at >= ? GROUP BY 1");
+    $st->execute([$from]);
+    foreach ($st as $r)
         if (qr_valid_month((string)$r['m'])) $out[$r['m']] = (int)$r['c'];
     return $out;
 }
@@ -71,7 +78,8 @@ function qr_billing(string $slug, ?string $today = null): array {
         $rows[] = ['orders' => $n, 'rate' => $rate, 'amount' => $amt, 'status' => $status, 'rejected' => ($r['pay_status'] ?? '') === 'rejected'] + $base;
     }
     $now = $rows[array_search($cur, array_column($rows, 'month'), true)];
-    return ['rate' => $rate, 'month' => $cur, 'today' => $today, 'current' => $now, 'due' => round($due, 2), 'due_months' => $dueMonths,
+    $te = qr_trial_ends($slug); $left = $te && $te > $today ? (int)round((strtotime($te) - strtotime($today)) / 86400) : 0;
+    return ['trial_ends' => $te, 'in_trial' => $left > 0, 'trial_days_left' => $left, 'rate' => $rate, 'month' => $cur, 'today' => $today, 'current' => $now, 'due' => round($due, 2), 'due_months' => $dueMonths,
             'overdue' => round($over, 2), 'overdue_months' => $overMonths, 'pending_slips' => $pending, 'months' => $rows];
 }
 /** Record a shop's transfer slip for a finished, unpaid month; freezes the amount being paid. */

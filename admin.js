@@ -76,9 +76,10 @@ async function loadBilling() {
     const b = billData = await api('billing'), pay = b.pay_to || {};
     const open = b.months.filter(m => ['due', 'overdue', 'submitted'].includes(m.status)), paid = b.months.filter(m => m.status === 'paid').slice(0, 3);
     $('#billing').classList.toggle('is-overdue', b.overdue > 0);
+    const trial = b.in_trial ? `<p class="trial-box${b.trial_days_left <= 7 ? ' soon' : ''}">🎁 ทดลองใช้ฟรี เหลืออีก ${b.trial_days_left} วัน (ถึง ${esc(fmtD(b.trial_ends))}) — ออเดอร์ในช่วงนี้ไม่คิดค่าบริการ${b.trial_days_left <= 7 ? ' · หลังจากนั้นคิดออเดอร์ละ ' + baht(b.rate) : ''}</p>` : '';
     const row = m => { const [t, c] = BILL_ST[m.status] || ['', '']; const canPay = pay.id && m.payload && m.status !== 'paid';
       return `<li class="bill-row" data-month="${esc(m.month)}"><div><b>${esc(monthTh(m.month))}</b> · ${m.orders} ออเดอร์ · <b>${baht(m.amount)}</b><br><small>${m.status === 'paid' ? `ชำระแล้ว ${esc(fmtD(String(m.paid_at).slice(0, 10)))}` : `ครบกำหนด ${esc(fmtD(m.due_date))}`}${m.rejected ? ' · <b class="bs-bad">สลิปไม่ผ่าน กรุณาส่งใหม่</b>' : ''}</small></div><span class="bill-st ${c}">${t}</span>${canPay ? `<button type="button" class="button" data-bill-pay="${esc(m.month)}">${m.status === 'submitted' ? 'ส่งสลิปใหม่' : 'ชำระเงิน'}</button>` : ''}</li>`; };
-    $('#billing-body').innerHTML = (b.overdue > 0 ? `<p class="bill-alert" role="alert">⚠️ ค่าบริการเกินกำหนดชำระ ${baht(b.overdue)} (${b.overdue_months} เดือน) — กรุณาชำระโดยเร็ว</p>` : '')
+    $('#billing-body').innerHTML = trial + (b.overdue > 0 ? `<p class="bill-alert" role="alert">⚠️ ค่าบริการเกินกำหนดชำระ ${baht(b.overdue)} (${b.overdue_months} เดือน) — กรุณาชำระโดยเร็ว</p>` : '')
       + `<div class="bill-grid"><div class="bill-box"><span>เดือนนี้ (${esc(monthTh(b.month))}) · กำลังนับ</span><strong>${baht(b.current.amount)}</strong><span>${b.current.orders} ออเดอร์ × ${baht(b.rate)} · ครบกำหนด ${esc(fmtD(b.current.due_date))}</span></div>`
       + (b.due ? `<div class="bill-box due"><span>ค้างชำระ</span><strong>${baht(b.due)}</strong><span>${b.due_months} เดือน${b.pending_slips ? ` · สลิปรอตรวจ ${b.pending_slips}` : ''}</span></div>` : `<div class="bill-box ok"><span>ค้างชำระ</span><strong>฿0</strong><span>ไม่มียอดค้าง ✓</span></div>`) + '</div>'
       + (open.length || paid.length ? `<ul class="bill-list">${open.map(row).join('')}${paid.map(row).join('')}</ul>` : '')
@@ -125,12 +126,56 @@ $('#bp-send').onclick = async () => {
   } catch (err) { set(err.message); } finally { btn.disabled = false; }
 };
 
+
+// ---- Getting started checklist (shown for self-service signups until done or hidden) ----
+const OB = {
+  logo: ['ใส่โลโก้ร้าน', 'ลูกค้าจะเห็นบนหน้าเมนูและ QR ที่พิมพ์', 'ใส่โลโก้', () => go('#logo-file', true)],
+  menu: ['เพิ่มเมนูอย่างน้อย 1 รายการ', 'ใส่ชื่อ ราคา และรูปอาหาร', '+ เพิ่มเมนู', () => { go('#add-menu'); $('#add-menu').click(); }],
+  qr: ['พิมพ์ QR ติดโต๊ะ', 'เพิ่มโต๊ะให้ครบ แล้วกด “พิมพ์ QR ทุกโต๊ะ”', 'ไปที่โต๊ะ', () => go('#tables-panel')],
+  staff: ['ตั้งรหัสพนักงาน', 'ให้พนักงานใช้เปิดหน้าออเดอร์ แยกจากรหัสเจ้าของร้าน', 'ตั้งรหัส', () => { go('#account'); setTimeout(() => $('#ps-new').focus(), 400); }],
+  order: ['ทดลองสั่ง 1 ออเดอร์', 'สแกน QR ของคุณเองแล้วสั่ง จากนั้นดูที่หน้าออเดอร์ (ยกเลิกออเดอร์ทดสอบได้ ไม่คิดค่าบริการ)', 'ทดลองสั่ง ↗', () => { if (tables[0]) window.open(tableUrl(tables[0]), '_blank', 'noopener'); else go('#tables-panel'); }]
+};
+function go(sel, focus) { const el = $(sel); if (!el) return; (el.closest('section') || el).scrollIntoView({behavior: 'smooth', block: 'start'}); if (focus) setTimeout(() => el.focus(), 500); }
+async function markStep(step) { try { await api('onboarding_step', {step}); loadOnboarding(); } catch (e) {} }
+async function loadOnboarding() {
+  try {
+    const o = await api('onboarding');
+    $('#acc-info').textContent = o.email ? `อีเมลเข้าสู่ระบบ: ${o.email} · รหัสร้าน: ${o.slug}` : `รหัสร้าน: ${o.slug}`;
+    const box = $('#onboard'); box.hidden = !o.show; if (!o.show) return;
+    const done = o.steps.filter(s => s.done).length, all = o.steps.length;
+    $('#ob-fill').style.width = (done / all * 100) + '%';
+    $('#ob-count').textContent = done === all ? 'ครบทุกขั้นแล้ว 🎉 ร้านพร้อมรับออเดอร์ — กด “ซ่อน” เพื่อปิดส่วนนี้' : `ทำแล้ว ${done} จาก ${all} ขั้น`;
+    $('#ob-steps').innerHTML = o.steps.map((s, i) => { const [t, d, b] = OB[s.id] || [s.id, '', '']; return `<li class="${s.done ? 'done' : ''}"><span class="ob-i">${s.done ? '✓' : i + 1}</span><span class="ob-t"><b>${esc(t)}</b><small>${esc(d)}</small></span>${s.done ? '' : `<button type="button" class="ghost" data-ob="${esc(s.id)}">${esc(b)}</button>`}</li>`; }).join('');
+    if (new URLSearchParams(location.search).get('welcome') === '1' && !sessionStorage.getItem('qrWelcome:' + SHOP)) {
+      sessionStorage.setItem('qrWelcome:' + SHOP, '1');
+      const w = $('#ob-welcome'); w.hidden = false;
+      w.textContent = `🎉 สร้างร้าน “${settings.name || ''}” เรียบร้อย! ใช้ฟรี 1 เดือน — เริ่มจาก 5 ขั้นด้านล่างนี้ · ลิงก์ร้านของคุณ: ${new URL('./?s=' + SHOP + '&delivery=1', location.href).href}`;
+    }
+  } catch (e) {}
+}
+$('#ob-steps').addEventListener('click', e => { const b = e.target.closest('[data-ob]'); if (b && OB[b.dataset.ob]) OB[b.dataset.ob][3](); });
+$('#ob-hide').onclick = async () => { if (!confirm('ซ่อนส่วน “เริ่มต้นใช้งาน”? (ดูขั้นตอนได้ในคู่มือ)')) return; await markStep('dismiss'); $('#onboard').hidden = true; };
+function pwMsg(sel, t, ok) { const m = $(sel); m.textContent = t; m.style.color = ok ? '#067647' : '#b42318'; }
+$('#pw-staff').onsubmit = async e => {
+  e.preventDefault(); const a = $('#ps-new').value, b = $('#ps-new2').value;
+  if (a.length < 8) return pwMsg('#ps-msg', 'รหัสต้องยาวอย่างน้อย 8 ตัวอักษร');
+  if (a !== b) return pwMsg('#ps-msg', 'รหัสทั้งสองช่องไม่ตรงกัน');
+  try { await api('change_password', {role: 'staff', new: a}); e.target.reset(); pwMsg('#ps-msg', 'บันทึกรหัสพนักงานแล้ว ✓ ส่งให้พนักงานทางช่องทางส่วนตัว พร้อมลิงก์ ' + new URL('login.html?s=' + SHOP, location.href).href, true); loadOnboarding(); }
+  catch (err) { pwMsg('#ps-msg', err.message); }
+};
+$('#pw-owner').onsubmit = async e => {
+  e.preventDefault(); const n = $('#po-new').value;
+  if (n.length < 8) return pwMsg('#po-msg', 'รหัสใหม่ต้องยาวอย่างน้อย 8 ตัวอักษร');
+  try { await api('change_password', {role: 'owner', current: $('#po-cur').value, new: n}); e.target.reset(); pwMsg('#po-msg', 'เปลี่ยนรหัสเจ้าของร้านแล้ว ✓ ครั้งหน้าใช้รหัสใหม่เข้าสู่ระบบ', true); }
+  catch (err) { pwMsg('#po-msg', err.message); }
+};
+
 async function load() {
   try {
     const [m, t] = await Promise.all([api('menu'), api('tables')]);
     items = m.items || []; cats = m.categories || []; tables = t.tables || [];
     settings = Object.fromEntries((m.settings || []).map(s => [s.key, s.value])); ppPreview = m.pp_preview || null;
-    draw(); drawDelivery(); drawBrand(); drawPayment();
+    draw(); drawDelivery(); drawBrand(); drawPayment(); loadOnboarding();
   } catch (e) { say(e.message); }
 }
 
@@ -321,10 +366,10 @@ $('#settings').onsubmit = async e => {
 $('#add-menu').onclick = () => cats.length ? openEditor('menu') : say('เพิ่มหมวดก่อน');
 $('#add-table').onclick = () => openEditor('table');
 $('#add-cat').onclick = () => openEditor('cat');
-$('#print-all').onclick = printAll;
+$('#print-all').onclick = () => { printAll(); markStep('qr'); };
 $('#close').onclick = $('#cancel').onclick = () => $('#editor').close();
 $('#qr-close').onclick = () => $('#qr-dialog').close();
-$('#print').onclick = () => window.print();
+$('#print').onclick = () => { markStep('qr'); window.print(); };
 $('#logout').onclick = async () => { try { await api('logout', {}); } finally { location.href = withShop('login.html'); } };
 api('me').then(m=>{if(m.role!=='owner'){location.href=withShop('staff.html');return}setBrand(m.brand);load();loadBilling()}).catch(e=>say(e.message));
 })();

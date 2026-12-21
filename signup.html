@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>สมัครใช้งานฟรี · QR Order</title>
+<link rel="stylesheet" href="site.css?v=1">
+</head>
+<body>
+<header class="top"><div class="in"><a class="logo" href="home.html"><b>✳</b> QR ORDER</a><span class="r">มีร้านแล้ว? <a href="login.html">เข้าสู่ระบบ</a></span></div></header>
+<main class="shell">
+  <div class="card">
+    <span class="eyebrow">เปิดร้านใหม่</span>
+    <h1>สมัครใช้งานฟรี 1 เดือน</h1>
+    <p class="muted">กรอกข้อมูลไม่ถึง 1 นาที ระบบสร้างร้านให้ทันที ไม่ต้องใช้บัตรเครดิต</p>
+    <form id="f" novalidate>
+      <label>ชื่อร้าน<input name="name" id="name" maxlength="100" autocomplete="organization" required placeholder="เช่น โหย่วฮุ่ย"></label>
+      <label>รหัสร้าน <small>ใช้ในลิงก์ของร้าน ภาษาอังกฤษตัวเล็ก ตัวเลข หรือ - · เปลี่ยนภายหลังไม่ได้</small>
+        <div class="slug"><span>…/qr-order/?s=</span><input name="slug" id="slug" maxlength="31" autocapitalize="none" autocomplete="off" spellcheck="false" required placeholder="youhui" pattern="[a-z0-9][a-z0-9\-]{1,30}"></div>
+      </label>
+      <p class="hint" id="slug-hint" aria-live="polite"></p>
+      <label>ประเภทร้าน <small>ใช้สร้างหมวดเมนูเริ่มต้นให้ แก้ไขได้ภายหลัง</small>
+        <select name="type" id="type"><option value="cafe">คาเฟ่ / ร้านกาแฟ</option><option value="restaurant">ร้านอาหาร</option><option value="drinks">ร้านเครื่องดื่ม / ชานม</option><option value="dessert">ร้านขนม / ของหวาน</option><option value="other">อื่น ๆ</option></select></label>
+      <div class="row2">
+        <label>ชื่อเจ้าของร้าน<input name="owner_name" id="owner_name" maxlength="100" autocomplete="name" required></label>
+        <label>เบอร์โทร<input name="phone" id="phone" type="tel" inputmode="tel" maxlength="15" autocomplete="tel" required placeholder="08x-xxx-xxxx"></label>
+      </div>
+      <label>อีเมล <small>ใช้เข้าสู่ระบบ</small><input name="email" id="email" type="email" maxlength="120" autocomplete="email" autocapitalize="none" required></label>
+      <label>ตั้งรหัสผ่าน <small>อย่างน้อย 8 ตัวอักษร · เป็นรหัสของเจ้าของร้าน ส่วนรหัสพนักงานตั้งแยกได้ในหน้าจัดการร้าน</small>
+        <div class="pw"><input name="password" id="password" type="password" minlength="8" maxlength="200" autocomplete="new-password" required><button type="button" id="show" aria-controls="password" aria-pressed="false">แสดง</button></div></label>
+      <div class="hp" aria-hidden="true"><label>เว็บไซต์<input name="website" id="website" tabindex="-1" autocomplete="off"></label></div>
+      <label class="check"><input type="checkbox" name="accept" id="accept" required><span>ฉันยอมรับ <a href="terms.html" target="_blank" rel="noopener">เงื่อนไขการใช้งาน</a> และ <a href="privacy.html" target="_blank" rel="noopener">นโยบายความเป็นส่วนตัว</a></span></label>
+      <p class="err" id="err" role="alert"></p>
+      <button class="btn" id="go">สร้างร้านของฉัน →</button>
+      <p class="small" style="margin:0;text-align:center">หลังสมัคร ระบบพาเข้าหน้าจัดการร้านทันที พร้อมขั้นตอนเริ่มต้นใช้งาน</p>
+    </form>
+  </div>
+  <aside class="aside">
+    <div class="card">
+      <span class="badge">ฟรีเดือนแรก</span>
+      <p class="price"><span id="fee">1</span> บาท <small>/ ออเดอร์ หลังช่วงฟรี</small></p>
+      <ul>
+        <li>ไม่มีค่าแรกเข้า ไม่มีรายเดือนขั้นต่ำ</li>
+        <li>ใช้ได้ทุกฟีเจอร์ ไม่จำกัดโต๊ะและเมนู</li>
+        <li>สั่งที่โต๊ะ ส่งถึงบ้าน รับโอน PromptPay</li>
+        <li>รายงานยอดขายและเมนูขายดี</li>
+        <li>เลิกใช้ได้ทุกเมื่อ</li>
+      </ul>
+      <img src="assets/manual/cust-menu.webp" alt="ตัวอย่างหน้าเมนูที่ลูกค้าเห็น" width="390" height="844" loading="lazy" style="max-width:220px;margin-left:auto;margin-right:auto;display:block">
+    </div>
+  </aside>
+</main>
+<footer class="site">© 2569 QR Order สงวนลิขสิทธิ์ · <a href="terms.html">เงื่อนไขการใช้งาน</a><a href="privacy.html">นโยบายความเป็นส่วนตัว</a></footer>
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.getElementById(s)}, f=$('f'), slugEdited=false, slugOk=false, timer=null, seq=0;
+var hint=function(t,ok){var h=$('slug-hint');h.textContent=t;h.className='hint '+(t?(ok?'ok':'bad'):'');};
+function slugify(s){return String(s||'').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,31);}
+function suggest(){
+  if(slugEdited) return;
+  var s=slugify($('name').value);
+  if(s.length<2) s=slugify(($('email').value.split('@')[0])||'');
+  if(s.length<2) return;
+  $('slug').value=s; check();
+}
+function check(){
+  var s=$('slug').value=$('slug').value.toLowerCase().replace(/[^a-z0-9-]/g,'');
+  clearTimeout(timer); slugOk=false;
+  if(!s){hint('');return;}
+  if(!/^[a-z0-9][a-z0-9-]{1,30}$/.test(s)){hint('ใช้ a-z 0-9 และ - อย่างน้อย 2 ตัว ขึ้นต้นด้วยตัวอักษรหรือตัวเลข',false);return;}
+  hint('กำลังตรวจสอบ…',true); var my=++seq;
+  timer=setTimeout(function(){
+    fetch('account.php?action=check_slug&slug='+encodeURIComponent(s)).then(function(r){return r.json()}).then(function(j){
+      if(my!==seq) return; slugOk=!!j.ok; hint(j.ok?'✓ ใช้รหัสนี้ได้ · ลิงก์ร้าน: …/qr-order/?s='+s:(j.error||'ใช้รหัสนี้ไม่ได้'),j.ok);
+    }).catch(function(){ if(my===seq) hint('',true); });
+  },350);
+}
+$('name').addEventListener('input',suggest);
+$('email').addEventListener('change',suggest);
+$('slug').addEventListener('input',function(){slugEdited=true;check();});
+$('show').onclick=function(){var p=$('password'),on=p.type==='password';p.type=on?'text':'password';this.textContent=on?'ซ่อน':'แสดง';this.setAttribute('aria-pressed',on);};
+fetch('account.php?action=public').then(function(r){return r.json()}).then(function(j){if(typeof j.fee_rate==='number')$('fee').textContent=j.fee_rate.toLocaleString('th-TH',{maximumFractionDigits:2});}).catch(function(){});
+function bad(id,msg){
+  [].forEach.call(f.querySelectorAll('[aria-invalid]'),function(e){e.removeAttribute('aria-invalid');});
+  $('err').textContent=msg||'';
+  if(id&&$(id)){$(id).setAttribute('aria-invalid','true');$(id).focus();}
+}
+f.addEventListener('submit',function(e){
+  e.preventDefault();
+  var v=function(id){return $(id).value.trim();};
+  if(v('name').length<2) return bad('name','กรุณาใส่ชื่อร้าน');
+  if(!/^[a-z0-9][a-z0-9-]{1,30}$/.test(v('slug'))) return bad('slug','กรุณาตั้งรหัสร้าน (a-z 0-9 และ -)');
+  if(v('owner_name').length<2) return bad('owner_name','กรุณาใส่ชื่อเจ้าของร้าน');
+  if(!/^0\d{8,9}$/.test(v('phone').replace(/\D/g,''))) return bad('phone','เบอร์โทรไม่ถูกต้อง (ตัวเลข 9–10 หลัก ขึ้นต้นด้วย 0)');
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('email'))) return bad('email','อีเมลไม่ถูกต้อง');
+  if($('password').value.length<8) return bad('password','รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร');
+  if(!$('accept').checked) return bad('accept','กรุณายอมรับเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัว');
+  bad(null,''); var btn=$('go'); btn.disabled=true; btn.textContent='กำลังสร้างร้าน…';
+  fetch('account.php?action=signup',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},
+    body:JSON.stringify({name:v('name'),slug:v('slug'),type:$('type').value,owner_name:v('owner_name'),phone:v('phone'),email:v('email'),password:$('password').value,accept:$('accept').checked,website:$('website').value})})
+  .then(function(r){return r.json().then(function(j){return [r,j];});})
+  .then(function(x){var r=x[0],j=x[1]; if(r.ok&&j.success){btn.textContent='สร้างร้านแล้ว ✓ กำลังพาไปหน้าจัดการร้าน…';location.href=j.url;return;} throw j;})
+  .catch(function(j){btn.disabled=false;btn.textContent='สร้างร้านของฉัน →';bad(j&&j.field,(j&&j.error)||'เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่');});
+});
+})();
+</script>
+</body>
+</html>

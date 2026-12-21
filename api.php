@@ -117,6 +117,19 @@ if($a==='report'){owner();
  $all=array_column(rows('SELECT name FROM items WHERE active=1'),'name');$sold=array_column($items,'name');
  reply(['kpi'=>$kpi,'daily'=>$daily,'monthly'=>$monthly,'yearly'=>$yearly,'items'=>$items,'hours'=>$hours,'unsold'=>array_values(array_diff($all,$sold)),'from'=>$from,'to'=>$to,'today'=>$today]);}
 if($a==='tables')reply(['tables'=>rows('SELECT * FROM tables ORDER BY id')]);
+function setting_set($k,$v){run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',[$k,(string)$v]);}
+if($a==='onboarding'){$g=fn($k)=>(string)(one('SELECT value FROM settings WHERE key=?',[$k])['value']??'');
+ $steps=[['id'=>'logo','done'=>logofile()!==''],['id'=>'menu','done'=>(int)one('SELECT COUNT(*) c FROM items')['c']>0],['id'=>'qr','done'=>$g('qr_printed')==='1'],['id'=>'staff','done'=>$g('staff_pw_set')==='1'],['id'=>'order','done'=>(int)one('SELECT COUNT(*) c FROM orders')['c']>0]];
+ reply(['show'=>$g('onboarding')==='1','steps'=>$steps,'slug'=>SLUG,'email'=>(string)($shop['email']??'')]);}
+if($a==='onboarding_step'){post();$s=(string)(body()['step']??'');if($s==='qr')setting_set('qr_printed','1');elseif($s==='dismiss')setting_set('onboarding','0');else err('ไม่พบขั้นตอน');reply(['success'=>true]);}
+if($a==='change_password'){post();ratelimit('pw:'.SLUG,2);$b=body();$role=($b['role']??'')==='owner'?'owner':'staff';$new=(string)($b['new']??'');
+ if(strlen($new)<8||strlen($new)>200)err('รหัสผ่านใหม่ต้องยาวอย่างน้อย 8 ตัวอักษร');
+ if($role==='owner'&&!checkpw('owner.hash',(string)($b['current']??'')))err('รหัสผ่านปัจจุบันไม่ถูกต้อง');
+ // Login tries the owner hash first, so the two passwords must differ or staff would sign in as owner.
+ if($role==='staff'&&checkpw('owner.hash',$new))err('รหัสพนักงานต้องไม่ซ้ำกับรหัสเจ้าของร้าน');
+ if($role==='owner'&&checkpw('password.hash',$new))err('รหัสเจ้าของร้านต้องไม่ซ้ำกับรหัสพนักงาน');
+ $f=DATA.'/'.($role==='owner'?'owner.hash':'password.hash');file_put_contents($f,password_hash($new,PASSWORD_DEFAULT),LOCK_EX);@chmod($f,0640);
+ if($role==='staff')setting_set('staff_pw_set','1');reply(['success'=>true,'role'=>$role]);}
 if($a==='billing'||$a==='billing_slip'){if(!defined('QR_ROOT'))define('QR_ROOT',ROOT);require_once ROOT.'/lib/billing.php';}
 if($a==='billing'){$bl=qr_billing(SLUG);$pp=qr_platform_pp();$bl['pay_to']=$pp;$bl['months']=array_slice($bl['months'],0,12);foreach($bl['months'] as &$x)if($pp['id']&&in_array($x['status'],['due','overdue','submitted'],true))$x['payload']=promptpay_payload($pp['id'],$x['amount']);unset($x);reply($bl);}
 if($a==='billing_slip'){post();$m=(string)($_POST['month']??'');if(!qr_valid_month($m)||$m>=date('Y-m'))err('ชำระได้เฉพาะเดือนที่จบรอบแล้ว');

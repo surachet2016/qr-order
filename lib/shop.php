@@ -13,11 +13,46 @@ function qr_platform(): PDO {
             status TEXT NOT NULL DEFAULT "active", plan TEXT DEFAULT "", expires_at TEXT,
             contact TEXT DEFAULT "", note TEXT DEFAULT "", created_at TEXT)');
         $p->exec('CREATE TABLE IF NOT EXISTS config(key TEXT PRIMARY KEY, value TEXT)');
+        // Self-service signup (added later; migrate older databases in place).
+        $cols = array_column($p->query('PRAGMA table_info(shops)')->fetchAll(), 'name');
+        foreach (['email' => "TEXT DEFAULT ''", 'owner_name' => "TEXT DEFAULT ''", 'phone' => "TEXT DEFAULT ''", 'shop_type' => "TEXT DEFAULT ''", 'trial_ends' => 'TEXT', 'source' => "TEXT DEFAULT 'admin'"] as $c => $t)
+            if (!in_array($c, $cols, true)) $p->exec("ALTER TABLE shops ADD COLUMN $c $t");
+        $p->exec("CREATE UNIQUE INDEX IF NOT EXISTS shops_email ON shops(email) WHERE email <> ''");
+        $p->exec('CREATE TABLE IF NOT EXISTS throttle(key TEXT NOT NULL, at INTEGER NOT NULL)');
     }
     return $p;
 }
 
 function qr_valid_slug(string $s): bool { return (bool)preg_match('/^[a-z0-9][a-z0-9-]{1,30}$/', $s); }
+
+/** Slugs a self-service signup may not take (system pages, brand words, look-alikes). */
+function qr_reserved_slug(string $s): bool {
+    static $r = ['admin','administrator','super','superadmin','root','api','www','web','app','mail','email','smtp','ftp','login','logout','signup','register','account','accounts',
+        'help','support','manual','docs','doc','terms','privacy','policy','about','contact','pricing','billing','pay','payment','promptpay','static','assets','vendor','sounds',
+        'qr','qrorder','qr-order','order','orders','staff','owner','report','test','demo','dlvtest','official','system','null','undefined','home','index','shop','shops','store'];
+    return in_array($s, $r, true) || str_starts_with($s, 'qr-order') || str_starts_with($s, 'admin');
+}
+/** Sliding-window limiter shared by public endpoints. Returns false when $max hits in $window seconds already happened. */
+function qr_throttle(string $key, int $max, int $window): bool {
+    $p = qr_platform(); $now = time();
+    $p->prepare('DELETE FROM throttle WHERE at < ?')->execute([$now - 86400 * 2]);
+    $st = $p->prepare('SELECT COUNT(*) FROM throttle WHERE key=? AND at > ?'); $st->execute([$key, $now - $window]);
+    if ((int)$st->fetchColumn() >= $max) return false;
+    $p->prepare('INSERT INTO throttle(key,at) VALUES(?,?)')->execute([$key, $now]);
+    return true;
+}
+function qr_shop_by_email(string $email): ?array {
+    $st = qr_platform()->prepare("SELECT * FROM shops WHERE email=? AND email <> ''"); $st->execute([strtolower(trim($email))]);
+    return $st->fetch() ?: null;
+}
+/** Starter categories for each shop type offered on the signup form. */
+function qr_shop_types(): array {
+    return ['cafe' => ['คาเฟ่ / ร้านกาแฟ', ['เมนูแนะนำ', 'กาแฟ', 'ชา / นม', 'เบเกอรี่']],
+            'restaurant' => ['ร้านอาหาร', ['เมนูแนะนำ', 'อาหารจานเดียว', 'กับข้าว', 'เครื่องดื่ม']],
+            'drinks' => ['ร้านเครื่องดื่ม / ชานม', ['เมนูแนะนำ', 'ชา', 'กาแฟ', 'น้ำผลไม้ / ปั่น']],
+            'dessert' => ['ร้านขนม / ของหวาน', ['เมนูแนะนำ', 'ของหวาน', 'เบเกอรี่', 'เครื่องดื่ม']],
+            'other' => ['อื่น ๆ', ['เมนูแนะนำ', 'อาหาร', 'เครื่องดื่ม']]];
+}
 
 function qr_shop_dir(string $slug): string { return QR_ROOT . '/shops/' . $slug; }
 
@@ -48,7 +83,9 @@ function qr_init_shop(string $slug, string $name, int $tables = 10, string $seed
     $d->prepare("INSERT INTO settings(key,value) VALUES('name',?),('banner',?)")->execute([$name, 'ยินดีต้อนรับ สแกนแล้วสั่งได้เลย']);
     $size = json_encode([['id' => 'size', 'name' => 'ขนาด', 'required' => true, 'choices' => [['id' => 'regular', 'name' => 'ธรรมดา', 'price' => 0], ['id' => 'large', 'name' => 'พิเศษ', 'price' => 10]]]], JSON_UNESCAPED_UNICODE);
     if ($seed !== 'demo') {
-        $d->exec("INSERT INTO categories(name,sort) VALUES('เมนูแนะนำ',0),('อาหาร',1),('เครื่องดื่ม',2)");
+        $cats = qr_shop_types()[$seed][1] ?? ['เมนูแนะนำ', 'อาหาร', 'เครื่องดื่ม'];
+        $st = $d->prepare('INSERT INTO categories(name,sort) VALUES(?,?)');
+        foreach ($cats as $i => $c) $st->execute([$c, $i]);
         return;
     }
     foreach (['เมนูแนะนำ', 'อาหารเช้า', 'ของนึ่ง', 'เครื่องดื่ม'] as $i => $v) $d->prepare('INSERT INTO categories(name,sort) VALUES(?,?)')->execute([$v, $i]);

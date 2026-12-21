@@ -72,10 +72,10 @@ try {
     auth();
     if ($a === 'shops') {
         $rows = qr_platform()->query('SELECT * FROM shops ORDER BY created_at DESC, id DESC')->fetchAll();
-        foreach ($rows as &$r) { $r['stats'] = stats($r['slug']); $bl = qr_billing($r['slug']); $r['billing'] = ['current' => $bl['current'], 'due' => $bl['due'], 'due_months' => $bl['due_months'], 'overdue' => $bl['overdue'], 'overdue_months' => $bl['overdue_months'], 'pending_slips' => $bl['pending_slips']]; }
+        foreach ($rows as &$r) { $r['stats'] = stats($r['slug']); $bl = qr_billing($r['slug']); $r['billing'] = ['in_trial' => $bl['in_trial'], 'trial_days_left' => $bl['trial_days_left'], 'current' => $bl['current'], 'due' => $bl['due'], 'due_months' => $bl['due_months'], 'overdue' => $bl['overdue'], 'overdue_months' => $bl['overdue_months'], 'pending_slips' => $bl['pending_slips']]; }
         $cfg = qr_platform()->query("SELECT value FROM config WHERE key='google_client_id'")->fetchColumn() ?: '';
         $pp = qr_platform_pp();
-        reply(['shops' => $rows, 'today' => date('Y-m-d'), 'google_client_id' => $cfg, 'fee_rate' => qr_fee_rate(), 'platform_pp' => $pp, 'pp_preview' => $pp['id'] ? promptpay_payload($pp['id'], 1) : null]);
+        reply(['shops' => $rows, 'today' => date('Y-m-d'), 'google_client_id' => $cfg, 'fee_rate' => qr_fee_rate(), 'contact' => ['line' => qr_cfg('contact_line'), 'phone' => qr_cfg('contact_phone'), 'email' => qr_cfg('contact_email')], 'platform_pp' => $pp, 'pp_preview' => $pp['id'] ? promptpay_payload($pp['id'], 1) : null]);
     }
     if ($a === 'billing') {
         $slug = strtolower(trim((string)($_GET['slug'] ?? '')));
@@ -104,6 +104,12 @@ try {
         qr_set_cfg('platform_pp_id', $id); qr_set_cfg('platform_pp_name', text($b['name'] ?? '', 100));
         reply(['success' => true]);
     }
+    if ($a === 'save_contact') {
+        $mail = trim((string)($b['email'] ?? ''));
+        if ($mail !== '' && !filter_var($mail, FILTER_VALIDATE_EMAIL)) err('อีเมลติดต่อไม่ถูกต้อง');
+        qr_set_cfg('contact_line', text($b['line'] ?? '', 100)); qr_set_cfg('contact_phone', text($b['phone'] ?? '', 40)); qr_set_cfg('contact_email', $mail);
+        reply(['success' => true]);
+    }
     if ($a === 'save_fee') {
         $v = $b['rate'] ?? null;
         if (!is_numeric($v) || (float)$v < 0 || (float)$v > 1000) err('ค่าบริการต้องเป็นตัวเลข 0–1000 บาท');
@@ -121,15 +127,19 @@ try {
             qr_init_shop($slug, $name, $tables, ($b['seed'] ?? '') === 'demo' ? 'demo' : 'empty');
             $owner = qr_gen_password(); $staff = qr_gen_password();
             qr_set_password($slug, 'owner', $owner); qr_set_password($slug, 'staff', $staff);
-            qr_platform()->prepare('INSERT INTO shops(slug,name,plan,expires_at,contact,note,created_at) VALUES(?,?,?,?,?,?,?)')
-                ->execute([$slug, $name, text($b['plan'] ?? '', 40), date_or_null($b['expires_at'] ?? ''), text($b['contact'] ?? '', 200), text($b['note'] ?? '', 500), date('Y-m-d H:i:s')]);
+            qr_platform()->prepare('INSERT INTO shops(slug,name,plan,expires_at,contact,note,created_at,trial_ends) VALUES(?,?,?,?,?,?,?,?)')
+                ->execute([$slug, $name, text($b['plan'] ?? '', 40), date_or_null($b['expires_at'] ?? ''), text($b['contact'] ?? '', 200), text($b['note'] ?? '', 500), date('Y-m-d H:i:s'), date_or_null($b['trial_ends'] ?? '')]);
             reply(['success' => true, 'slug' => $slug, 'passwords' => ['owner' => $owner, 'staff' => $staff]]);
         case 'update':
             shop_row($slug);
             $status = in_array($b['status'] ?? 'active', ['active', 'suspended'], true) ? $b['status'] : 'active';
             $name = text($b['name'] ?? '', 100); if ($name === '') err('กรุณาใส่ชื่อร้าน');
-            qr_platform()->prepare('UPDATE shops SET name=?,status=?,plan=?,expires_at=?,contact=?,note=? WHERE slug=?')
-                ->execute([$name, $status, text($b['plan'] ?? '', 40), date_or_null($b['expires_at'] ?? ''), text($b['contact'] ?? '', 200), text($b['note'] ?? '', 500), $slug]);
+            $email = strtolower(trim((string)($b['email'] ?? '')));
+            if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) err('อีเมลไม่ถูกต้อง');
+            if ($email !== '' && ($o = qr_shop_by_email($email)) && $o['slug'] !== $slug) err('อีเมลนี้ใช้กับร้าน ' . $o['slug'] . ' แล้ว');
+            qr_platform()->prepare('UPDATE shops SET name=?,status=?,plan=?,expires_at=?,contact=?,note=?,email=?,owner_name=?,phone=?,trial_ends=? WHERE slug=?')
+                ->execute([$name, $status, text($b['plan'] ?? '', 40), date_or_null($b['expires_at'] ?? ''), text($b['contact'] ?? '', 200), text($b['note'] ?? '', 500),
+                           $email, text($b['owner_name'] ?? '', 100), preg_replace('/[^0-9+ -]/', '', text($b['phone'] ?? '', 30)), date_or_null($b['trial_ends'] ?? ''), $slug]);
             reply(['success' => true]);
         case 'reset_password':
             shop_row($slug);

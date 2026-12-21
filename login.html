@@ -1,2 +1,81 @@
-<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>เข้าสู่ระบบ · QR Order</title><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="cafe.css"><link rel="stylesheet" href="theme.css?v=1"><script src="theme.js?v=1"></script><main class="login-card"><span data-brand-logo class="login-logo"></span><span class="wordmark"><b aria-hidden="true">✳</b> QR ORDER</span><p class="folio">STAFF ACCESS</p><h1>เข้าสู่ระบบพนักงาน</h1><form id="f"><label>รหัสผ่าน<input id="p" type="password" required autocomplete="current-password"></label><button class="button">เข้าสู่ระบบ</button></form><p id="error" role="alert"></p><p style="margin:14px 0 0;text-align:center;font-size:14px"><a href="manual.html">📖 คู่มือการใช้งานสำหรับร้านค้า</a> · ลืมรหัสผ่าน? ติดต่อผู้ดูแลระบบ</p></main><footer class="site-footer" style="text-align:center;font-size:12px;line-height:1.6;color:var(--sub,#667085);padding:28px 16px 36px">© 2569 QR Order สงวนลิขสิทธิ์</footer><script>const SHOP=(new URLSearchParams(location.search).get('s')||'demo').toLowerCase().replace(/[^a-z0-9-]/g,'');const withShop=u=>u+(u.includes('?')?'&':'?')+'s='+encodeURIComponent(SHOP);document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('a[href$=".html"]').forEach(a=>a.href=withShop(a.getAttribute('href'))));
-document.querySelector('#f').onsubmit=async e=>{e.preventDefault();let r=await fetch(withShop('api.php')+'&action=login',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},body:JSON.stringify({password:document.querySelector('#p').value})});if(r.ok){const j=await r.json();location.href=withShop(j.role==='owner'?'admin.html':'staff.html')}else if(r.status===429)document.querySelector('#error').textContent='โปรดรอสักครู่แล้วลองใหม่';else document.querySelector('#error').textContent='รหัสผ่านไม่ถูกต้อง'}</script></html>
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>เข้าสู่ระบบ · QR Order</title>
+<script src="theme.js?v=1"></script>
+<link rel="stylesheet" href="site.css?v=1">
+<style>.login-logo:empty{display:none}.login-logo{display:block;width:64px;height:64px;margin:0 0 12px}.login-logo img{width:64px;height:64px;object-fit:cover;border-radius:16px}</style>
+</head>
+<body>
+<header class="top"><div class="in"><a class="logo" href="home.html"><b>✳</b> QR ORDER</a><span class="r">ยังไม่มีร้าน? <a href="signup.html">สมัครฟรี</a></span></div></header>
+<main class="shell one">
+  <!-- Owner: e-mail + password (shown when no shop code in the link) -->
+  <div class="card" id="mail-box" hidden>
+    <span class="eyebrow">เจ้าของร้าน</span>
+    <h1>เข้าสู่ระบบ</h1>
+    <p class="muted">ใช้อีเมลและรหัสผ่านที่ตั้งตอนสมัคร</p>
+    <form id="mf" novalidate>
+      <label>อีเมล<input id="me" type="email" autocomplete="username" autocapitalize="none" required></label>
+      <label>รหัสผ่าน<div class="pw"><input id="mp" type="password" autocomplete="current-password" required><button type="button" data-show="mp" aria-pressed="false">แสดง</button></div></label>
+      <p class="err" id="merr" role="alert"></p>
+      <button class="btn">เข้าสู่ระบบ</button>
+    </form>
+    <div class="or">พนักงาน หรือร้านที่ได้รหัสจากผู้ดูแลระบบ</div>
+    <form id="sf" novalidate>
+      <label>รหัสร้าน <small>ดูได้จากลิงก์ร้าน …/qr-order/?s=<b>รหัสร้าน</b></small><input id="sc" autocapitalize="none" spellcheck="false" maxlength="31" placeholder="เช่น youhui" required></label>
+      <p class="err" id="serr" role="alert"></p>
+      <button class="btn ghost">ถัดไป →</button>
+    </form>
+  </div>
+
+  <!-- Shop code known: one password field (owner or staff password) -->
+  <div class="card" id="pw-box" hidden>
+    <span data-brand-logo class="login-logo"></span>
+    <span class="eyebrow" id="pw-code">ร้าน</span>
+    <h1>เข้าสู่ระบบร้าน</h1>
+    <p class="muted">ใส่รหัสพนักงาน หรือรหัสเจ้าของร้าน</p>
+    <form id="f" novalidate>
+      <label>รหัสผ่าน<div class="pw"><input id="p" type="password" required autocomplete="current-password"><button type="button" data-show="p" aria-pressed="false">แสดง</button></div></label>
+      <p class="err" id="error" role="alert"></p>
+      <button class="btn">เข้าสู่ระบบ</button>
+    </form>
+    <p class="small" style="margin:16px 0 0;text-align:center"><a href="login.html" id="to-mail">เจ้าของร้านเข้าด้วยอีเมล</a> · <a href="login.html" id="other-shop">เปลี่ยนร้าน</a></p>
+  </div>
+  <p class="small" style="text-align:center;margin:18px 0 0"><a href="manual.html" id="manual">📖 คู่มือการใช้งานสำหรับร้านค้า</a><br>ลืมรหัสผ่าน? ติดต่อผู้ดูแลระบบที่เปิดร้านให้คุณ</p>
+</main>
+<footer class="site site-footer">© 2569 QR Order สงวนลิขสิทธิ์ · <a href="home.html">หน้าแรก</a><a href="terms.html">เงื่อนไขการใช้งาน</a><a href="privacy.html">นโยบายความเป็นส่วนตัว</a></footer>
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.getElementById(s)};
+var SHOP=(new URLSearchParams(location.search).get('s')||'').toLowerCase().replace(/[^a-z0-9-]/g,'');
+var withShop=function(u){return u+(u.indexOf('?')>=0?'&':'?')+'s='+encodeURIComponent(SHOP);};
+var H={'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'};
+[].forEach.call(document.querySelectorAll('[data-show]'),function(b){b.onclick=function(){var p=$(b.dataset.show),on=p.type==='password';p.type=on?'text':'password';b.textContent=on?'ซ่อน':'แสดง';b.setAttribute('aria-pressed',on);};});
+function post(url,data){return fetch(url,{method:'POST',credentials:'same-origin',headers:H,body:JSON.stringify(data)}).then(function(r){return r.json().catch(function(){return {};}).then(function(j){return {r:r,j:j};});});}
+function msg(r,j,fallback){return r.status===429?(j.error||'โปรดรอสักครู่แล้วลองใหม่'):(j.error||fallback);}
+if(SHOP){
+  $('pw-box').hidden=false; $('pw-code').textContent='ร้าน · '+SHOP; $('manual').href=withShop('manual.html'); $('p').focus();
+  $('f').onsubmit=function(e){e.preventDefault();$('error').textContent='';
+    post(withShop('api.php')+'&action=login',{password:$('p').value}).then(function(x){
+      if(x.r.ok&&x.j.role){location.href=withShop(x.j.role==='owner'?'admin.html':'staff.html');return;}
+      $('error').textContent=x.r.status===404?'ไม่พบร้านรหัส “'+SHOP+'” กรุณาตรวจลิงก์อีกครั้ง':msg(x.r,x.j,'รหัสผ่านไม่ถูกต้อง');
+    }).catch(function(){$('error').textContent='เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่';});};
+} else {
+  $('mail-box').hidden=false; $('me').focus();
+  $('mf').onsubmit=function(e){e.preventDefault();$('merr').textContent='';
+    if(!$('me').value.trim()||!$('mp').value){$('merr').textContent='กรุณาใส่อีเมลและรหัสผ่าน';return;}
+    post('account.php?action=login',{email:$('me').value.trim(),password:$('mp').value}).then(function(x){
+      if(x.r.ok&&x.j.url){location.href=x.j.url;return;}
+      $('merr').textContent=msg(x.r,x.j,'อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+    }).catch(function(){$('merr').textContent='เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่';});};
+  $('sf').onsubmit=function(e){e.preventDefault();var s=$('sc').value.trim().toLowerCase();
+    if(!/^[a-z0-9][a-z0-9-]{1,30}$/.test(s)){$('serr').textContent='รหัสร้านใช้ a-z 0-9 และ - เท่านั้น';return;}
+    location.href='login.html?s='+encodeURIComponent(s);};
+}
+})();
+</script>
+</body>
+</html>

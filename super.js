@@ -20,8 +20,10 @@ const say = (m, ok) => { const a = $('#alert'); a.textContent = m || ''; a.style
 function show(app) { $('#app').hidden = !app; $('#login-box').hidden = app; if (!app) $('#pw').focus(); }
 
 const daysLeft = d => d ? Math.round((new Date(d + 'T00:00:00') - new Date(today + 'T00:00:00')) / 864e5) : null;
+const isNew = s => s.created_at && daysLeft(String(s.created_at).slice(0, 10)) >= -7;
 function state(s) {
   if (s.status !== 'active') return ['suspended', '<span class="badge b-off">ระงับ</span>'];
+  if (s.billing?.in_trial && !s.expires_at) return ['trial', `<span class="badge b-trial">ช่วงฟรี เหลือ ${s.billing.trial_days_left} วัน</span>`];
   const d = daysLeft(s.expires_at);
   if (d !== null && d < 0) return ['expired', `<span class="badge b-off">หมดอายุ ${-d} วันแล้ว</span>`];
   if (d !== null && d <= 14) return ['expiring', `<span class="badge b-warn">เหลือ ${d} วัน</span>`];
@@ -30,22 +32,22 @@ function state(s) {
 
 async function load() {
   try {
-    const j = await api('shops'); shops = j.shops; today = j.today; feeRate = j.fee_rate ?? 1; show(true); draw(); say(''); if (document.activeElement !== $('#fee-rate')) $('#fee-rate').value = feeRate; drawPlatformPP(j); if (document.activeElement !== $('#gcid')) $('#gcid').value = j.google_client_id || ''; $('#cfg-status').textContent = j.google_client_id ? '✅ ตั้งค่าแล้ว — ลูกค้าทุกร้านใช้ Login with Google ได้' : '⚠️ ยังไม่ได้ตั้งค่า — หน้าสั่งส่งถึงบ้านจะยังใช้ไม่ได้';
+    const j = await api('shops'); shops = j.shops; today = j.today; feeRate = j.fee_rate ?? 1; show(true); draw(); say(''); if (document.activeElement !== $('#fee-rate')) $('#fee-rate').value = feeRate; drawPlatformPP(j); const ct = j.contact || {}; [['#ct-line', ct.line], ['#ct-phone', ct.phone], ['#ct-email', ct.email]].forEach(([k, v]) => { if (document.activeElement !== $(k)) $(k).value = v || ''; }); if (document.activeElement !== $('#gcid')) $('#gcid').value = j.google_client_id || ''; $('#cfg-status').textContent = j.google_client_id ? '✅ ตั้งค่าแล้ว — ลูกค้าทุกร้านใช้ Login with Google ได้' : '⚠️ ยังไม่ได้ตั้งค่า — หน้าสั่งส่งถึงบ้านจะยังใช้ไม่ได้';
   } catch (e) { if (!$('#app').hidden) say(e.message); }
 }
 
 function draw() {
-  const act = shops.filter(s => ['active', 'expiring'].includes(state(s)[0]));
+  const act = shops.filter(s => ['active', 'expiring', 'trial'].includes(state(s)[0])), trial = shops.filter(s => state(s)[0] === 'trial').length, fresh = shops.filter(isNew).length, paying = shops.filter(s => ['active', 'expiring'].includes(state(s)[0])).length;
   const sum = k => shops.reduce((n, s) => n + (s.stats?.[k] || 0), 0);
   const feeNow = shops.reduce((n, s) => n + (s.billing?.current?.amount || 0), 0), feeDue = shops.reduce((n, s) => n + (s.billing?.due || 0), 0), feeOver = shops.reduce((n, s) => n + (s.billing?.overdue || 0), 0), overShops = shops.filter(s => s.billing?.overdue > 0).length, slips = shops.reduce((n, s) => n + (s.billing?.pending_slips || 0), 0);
-  $('#kpis').innerHTML = [['ร้านทั้งหมด', shops.length], ['ใช้งานอยู่', act.length], ['ออเดอร์วันนี้ (ทุกร้าน)', sum('orders_today')], ['ยอดขายวันนี้ (ทุกร้าน)', money(sum('sales_today'))], ['ค่าบริการเดือนนี้ (ทุกร้าน)', baht(feeNow), 'fee'], ['ค้างชำระรวม', baht(feeDue), 'fee'], ['เกินกำหนดชำระ' + (overShops ? ` (${overShops} ร้าน)` : ''), baht(feeOver), feeOver ? 'fee over' : 'fee'], ['สลิปรอตรวจ', slips, slips ? 'fee wait' : 'fee']]
+  $('#kpis').innerHTML = [['ร้านทั้งหมด', shops.length], ['สมัครใหม่ 7 วัน', fresh, fresh ? 'new' : ''], ['ช่วงทดลองฟรี', trial], ['ร้านที่คิดค่าบริการ', paying], ['ใช้งานอยู่', act.length], ['ออเดอร์วันนี้ (ทุกร้าน)', sum('orders_today')], ['ยอดขายวันนี้ (ทุกร้าน)', money(sum('sales_today'))], ['ค่าบริการเดือนนี้ (ทุกร้าน)', baht(feeNow), 'fee'], ['ค้างชำระรวม', baht(feeDue), 'fee'], ['เกินกำหนดชำระ' + (overShops ? ` (${overShops} ร้าน)` : ''), baht(feeOver), feeOver ? 'fee over' : 'fee'], ['สลิปรอตรวจ', slips, slips ? 'fee wait' : 'fee']]
     .map(([k, v, c]) => `<div class="stat ${c || ''}"><strong>${v}</strong><span>${k}</span></div>`).join('');
   const q = $('#q').value.trim().toLowerCase(), f = $('#f').value;
-  const list = shops.filter(s => (!q || s.name.toLowerCase().includes(q) || s.slug.includes(q)) && (!f || state(s)[0] === f));
+  const list = shops.filter(s => (!q || [s.name, s.slug, s.email, s.phone, s.owner_name].some(v => String(v || '').toLowerCase().includes(q))) && (!f || (f === 'new' ? isNew(s) : f === 'active' ? ['active', 'trial'].includes(state(s)[0]) : state(s)[0] === f)));
   $('#shops').innerHTML = list.map(s => {
     const st = s.stats || {}, [, badge] = state(s);
     return `<div class="shop">
-      <div><strong>${esc(s.name)}</strong> ${badge}<small>รหัส: ${esc(s.slug)}${s.plan ? ' · ' + esc(s.plan) : ''}${s.contact ? ' · ' + esc(s.contact) : ''}</small>${s.note ? `<small>📝 ${esc(s.note)}</small>` : ''}</div>
+      <div><strong>${esc(s.name)}</strong> ${badge}${s.source === 'signup' ? ' <span class="badge b-new">สมัครเอง</span>' : ''}<small>รหัส: ${esc(s.slug)}${s.plan ? ' · ' + esc(s.plan) : ''} · สมัคร ${esc(String(s.created_at || '').slice(0, 10) || '—')}</small>${s.owner_name || s.phone || s.email ? `<small>👤 ${esc([s.owner_name, s.phone, s.email].filter(Boolean).join(' · '))}</small>` : s.contact ? `<small>${esc(s.contact)}</small>` : ''}${s.note ? `<small>📝 ${esc(s.note)}</small>` : ''}</div>
       <div><small>วันนี้</small><strong>${st.orders_today || 0} ออเดอร์ · ${money(st.sales_today)}</strong><small>เดือนนี้ ${money(st.sales_month)}</small><small>ค่าบริการเดือนนี้ ${baht(s.billing?.current?.amount)} (${s.billing?.current?.orders || 0} ออเดอร์)</small>${s.billing?.due ? `<small class="fee-note">ค้างชำระ ${baht(s.billing.due)} (${s.billing.due_months} เดือน)</small>` : ''}${s.billing?.overdue ? `<small><span class="badge b-off">เกินกำหนด ${baht(s.billing.overdue)}</span></small>` : ''}${s.billing?.pending_slips ? `<small><span class="badge b-slip">🧾 สลิปรอตรวจ ${s.billing.pending_slips}</span></small>` : ''}</div>
       <div><small>โต๊ะ ${st.tables || 0} (มีลูกค้า ${st.open_tables || 0}) · เมนู ${st.items || 0}</small><small>ออเดอร์ล่าสุด: ${esc(st.last_order || '—')}</small></div>
       <div class="acts">
@@ -88,7 +90,7 @@ function openEdit(s) {
   f.slug.readOnly = !!s;
   document.querySelectorAll('.new-only').forEach(e => e.hidden = !!s);
   document.querySelectorAll('.edit-only').forEach(e => e.hidden = !s);
-  if (s) { f.name.value = s.name; f.slug.value = s.slug; f.plan.value = s.plan || ''; f.expires_at.value = s.expires_at || ''; f.contact.value = s.contact || ''; f.note.value = s.note || ''; f.active.checked = s.status === 'active'; }
+  if (s) { f.name.value = s.name; f.slug.value = s.slug; f.plan.value = s.plan || ''; f.expires_at.value = s.expires_at || ''; f.contact.value = s.contact || ''; f.note.value = s.note || ''; f.email.value = s.email || ''; f.owner_name.value = s.owner_name || ''; f.phone.value = s.phone || ''; f.trial_ends.value = s.trial_ends || ''; f.active.checked = s.status === 'active'; }
   else { const d = new Date(); d.setMonth(d.getMonth() + 1); f.expires_at.value = d.toISOString().slice(0, 10); }
   $('#edit').showModal();
 }
@@ -102,7 +104,7 @@ function showPasswords(title, rows, slug) {
 
 $('#edit-form').onsubmit = async e => {
   e.preventDefault();
-  const f = e.target, data = {slug: f.slug.value.trim().toLowerCase(), name: f.name.value.trim(), plan: f.plan.value.trim(), expires_at: f.expires_at.value, contact: f.contact.value.trim(), note: f.note.value.trim()};
+  const f = e.target, data = {slug: f.slug.value.trim().toLowerCase(), name: f.name.value.trim(), plan: f.plan.value.trim(), expires_at: f.expires_at.value, contact: f.contact.value.trim(), note: f.note.value.trim(), email: f.email.value.trim(), owner_name: f.owner_name.value.trim(), phone: f.phone.value.trim(), trial_ends: f.trial_ends.value};
   try {
     if (editing) { data.status = f.active.checked ? 'active' : 'suspended'; await api('update', data); $('#edit').close(); say('บันทึกแล้ว', true); }
     else {
@@ -165,6 +167,11 @@ $('#ppp').onsubmit = async e => {
   e.preventDefault(); const m = $('#ppp-msg'), set = (t, ok) => { m.textContent = t; m.style.color = ok ? '#067647' : '#b42318'; };
   try { await api('save_platform_pp', {id: $('#ppp-id').value.trim(), name: $('#ppp-name').value.trim()}); await load(); set('บันทึกบัญชีรับค่าบริการแล้ว ✓', true); }
   catch (err) { set(err.message); }
+};
+$('#contact-f').onsubmit = async e => {
+  e.preventDefault(); const m = $('#ct-msg');
+  try { await api('save_contact', {line: $('#ct-line').value.trim(), phone: $('#ct-phone').value.trim(), email: $('#ct-email').value.trim()}); m.textContent = 'บันทึกแล้ว ✓ หน้าแรกแสดงช่องทางนี้แล้ว'; m.style.color = '#067647'; }
+  catch (err) { m.textContent = err.message; m.style.color = '#b42318'; }
 };
 $('#fee').onsubmit = async e => {
   e.preventDefault(); const m = $('#fee-msg');
