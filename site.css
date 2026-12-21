@@ -1,6 +1,7 @@
 /* Public pages (signup, login, terms, privacy): same look as home.html */
 :root{--ink:#1f3d2e;--ink2:#2f5d45;--paper:#fbf8f1;--spice:#b4572a;--butter:#f2c96d;--line:#e6e0d2;--sub:#5b6470;--text:#1d2939;--bad:#b42318;--ok:#067647}
 *{box-sizing:border-box}
+img{max-width:100%;height:auto}
 body{margin:0;font-family:"Sukhumvit Set","Noto Sans Thai","Thonburi",system-ui,sans-serif;color:var(--text);background:var(--paper);line-height:1.65;-webkit-font-smoothing:antialiased}
 a{color:var(--ink2)}
 .top{border-bottom:1px solid var(--line);background:rgba(251,248,241,.94)}
